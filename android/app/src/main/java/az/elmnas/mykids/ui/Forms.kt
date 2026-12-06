@@ -1,0 +1,302 @@
+package az.elmnas.mykids.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import az.elmnas.mykids.R
+import az.elmnas.mykids.data.Child
+import az.elmnas.mykids.data.Growth
+import az.elmnas.mykids.data.Illness
+import az.elmnas.mykids.data.Measurement
+import az.elmnas.mykids.data.Moment
+import az.elmnas.mykids.data.Vaccination
+import az.elmnas.mykids.data.Visit
+import az.elmnas.mykids.util.Texts
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** Что сейчас редактируется. null у записи — новая запись. */
+sealed interface Editor {
+    data class ChildE(val child: Child?) : Editor
+    data class MeasurementE(val m: Measurement?) : Editor
+    data class VaccineE(val v: Vaccination?) : Editor
+    data class VisitE(val v: Visit?) : Editor
+    data class IllnessE(val i: Illness?) : Editor
+    data class MomentE(val m: Moment?) : Editor
+}
+
+private fun today() = LocalDate.now().toEpochDay()
+
+@Composable
+fun EditorHost(editor: Editor, child: Child?, vm: MainViewModel, close: () -> Unit) {
+    when (editor) {
+        is Editor.ChildE -> ChildForm(editor.child, vm, close)
+        is Editor.MeasurementE -> child?.let { MeasurementForm(editor.m, it, vm, close) }
+        is Editor.VaccineE -> child?.let { VaccineForm(editor.v, it, vm, close) }
+        is Editor.VisitE -> child?.let { VisitForm(editor.v, it, vm, close) }
+        is Editor.IllnessE -> child?.let { IllnessForm(editor.i, it, vm, close) }
+        is Editor.MomentE -> child?.let { MomentForm(editor.m, it, vm, close) }
+    }
+}
+
+@Composable
+private fun ChildForm(child: Child?, vm: MainViewModel, close: () -> Unit) {
+    var name by remember { mutableStateOf(child?.name ?: "") }
+    var birth by remember { mutableStateOf<Long?>(child?.birthDay) }
+    var sex by remember { mutableIntStateOf(child?.sex ?: 0) }
+    var photo by remember { mutableStateOf(child?.photo) }
+    var withSchedule by remember { mutableStateOf(true) }
+    FormDialog(
+        title = stringResource(if (child == null) R.string.child_add else R.string.child_edit),
+        onDismiss = close,
+        saveEnabled = name.isNotBlank() && birth != null,
+        onSave = {
+            val b = birth ?: return@FormDialog
+            if (child == null) vm.addChild(Child(name = name.trim(), birthDay = b, sex = sex, photo = photo), withSchedule)
+            else vm.updateChild(child.copy(name = name.trim(), birthDay = b, sex = sex, photo = photo))
+            close()
+        },
+        onDelete = child?.let { { vm.deleteChild(it); close() } },
+    ) {
+        TextInput(stringResource(R.string.f_name), name, { name = it })
+        DateField(stringResource(R.string.f_birth), birth, { birth = it })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = sex == 0, onClick = { sex = 0 }, label = { Text(stringResource(R.string.sex_boy)) })
+            FilterChip(selected = sex == 1, onClick = { sex = 1 }, label = { Text(stringResource(R.string.sex_girl)) })
+        }
+        if (child == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = withSchedule, onCheckedChange = { withSchedule = it })
+                Column {
+                    Text(stringResource(R.string.child_with_schedule))
+                    Text(
+                        stringResource(R.string.child_with_schedule_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Text(stringResource(R.string.f_photo), style = MaterialTheme.typography.labelLarge)
+        PhotoField(photo) { photo = it }
+    }
+}
+
+@Composable
+private fun MeasurementForm(m: Measurement?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    val ctx = LocalContext.current
+    var day by remember { mutableLongStateOf(m?.day ?: today()) }
+    var height by remember { mutableStateOf(Texts.numberInput(m?.heightCm)) }
+    var weight by remember { mutableStateOf(Texts.numberInput(m?.weightKg)) }
+    var head by remember { mutableStateOf(Texts.numberInput(m?.headCm)) }
+    var note by remember { mutableStateOf(m?.note ?: "") }
+    val h = Texts.parseNumber(height)
+    val w = Texts.parseNumber(weight)
+    val hc = Texts.parseNumber(head)
+    val valid = (h != null || w != null || hc != null) &&
+        (height.isBlank() || (h != null && h in 20.0..250.0)) &&
+        (weight.isBlank() || (w != null && w in 0.5..200.0)) &&
+        (head.isBlank() || (hc != null && hc in 20.0..70.0))
+    FormDialog(
+        title = stringResource(if (m == null) R.string.m_add else R.string.m_edit),
+        onDismiss = close,
+        saveEnabled = valid,
+        onSave = {
+            vm.save(Measurement(id = m?.id ?: 0, childId = child.id, day = day, heightCm = h, weightKg = w, headCm = hc, note = note.trim()))
+            close()
+        },
+        onDelete = m?.let { { vm.delete(it); close() } },
+    ) {
+        DateField(stringResource(R.string.f_date), day, { if (it != null) day = it })
+        TextInput(stringResource(R.string.f_height), height, { height = it }, keyboard = KeyboardType.Decimal, suffix = stringResource(R.string.unit_cm))
+        TextInput(stringResource(R.string.f_weight), weight, { weight = it }, keyboard = KeyboardType.Decimal, suffix = stringResource(R.string.unit_kg))
+        TextInput(stringResource(R.string.f_head), head, { head = it }, keyboard = KeyboardType.Decimal, suffix = stringResource(R.string.unit_cm))
+        TextInput(stringResource(R.string.f_note), note, { note = it }, singleLine = false)
+        // Подсказка: перцентиль по нормам ВОЗ прямо при вводе
+        val months = Growth.ageMonths(child.birthDay, day)
+        val hp = h?.let { Growth.percentile(Growth.Kind.HEIGHT, child.isGirl, months, it) }
+        val wp = w?.let { Growth.percentile(Growth.Kind.WEIGHT, child.isGirl, months, it) }
+        if (hp != null || wp != null) {
+            Text(
+                listOfNotNull(
+                    hp?.let { ctx.getString(R.string.growth_height_p, it) },
+                    wp?.let { ctx.getString(R.string.growth_weight_p, it) },
+                ).joinToString(" · "),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VaccineForm(v: Vaccination?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val fromSchedule = v != null && v.code.isNotEmpty()
+    var title by remember { mutableStateOf(if (v == null) "" else Texts.vaccineName(ctx, v.code, v.title)) }
+    var planned by remember { mutableStateOf<Long?>(v?.plannedDay ?: if (v == null) today() else null) }
+    var done by remember { mutableStateOf<Long?>(v?.doneDay) }
+    var batch by remember { mutableStateOf(v?.batch ?: "") }
+    var place by remember { mutableStateOf(v?.place ?: "") }
+    var reaction by remember { mutableStateOf(v?.reaction ?: "") }
+    var note by remember { mutableStateOf(v?.note ?: "") }
+    FormDialog(
+        title = if (fromSchedule) Texts.vaccineFull(ctx, v!!) else stringResource(if (v == null) R.string.vac_add else R.string.vac_edit),
+        onDismiss = close,
+        saveEnabled = fromSchedule || title.isNotBlank(),
+        onSave = {
+            val base = v ?: Vaccination(childId = child.id)
+            vm.save(
+                base.copy(
+                    title = if (fromSchedule) base.title else title.trim(),
+                    plannedDay = planned, doneDay = done,
+                    batch = batch.trim(), place = place.trim(), reaction = reaction.trim(), note = note.trim(),
+                ),
+            )
+            close()
+        },
+        onDelete = v?.let { { vm.delete(it); close() } },
+    ) {
+        if (!fromSchedule) TextInput(stringResource(R.string.f_vaccine), title, { title = it })
+        DateField(stringResource(R.string.f_planned), planned, { planned = it }, allowClear = true)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = done != null, onCheckedChange = { done = if (it) today() else null })
+            Text(stringResource(R.string.vac_mark_done))
+        }
+        if (done != null) DateField(stringResource(R.string.f_done), done, { if (it != null) done = it })
+        TextInput(stringResource(R.string.f_batch), batch, { batch = it })
+        TextInput(stringResource(R.string.f_place), place, { place = it })
+        TextInput(stringResource(R.string.f_reaction), reaction, { reaction = it }, singleLine = false)
+        TextInput(stringResource(R.string.f_note), note, { note = it }, singleLine = false)
+    }
+}
+
+@Composable
+private fun VisitForm(v: Visit?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    var day by remember { mutableLongStateOf(v?.time?.let(::dayOf) ?: (today() + 1)) }
+    var time by remember { mutableStateOf(v?.time?.let(::timeOf) ?: LocalTime.of(10, 0)) }
+    var specialty by remember { mutableStateOf(v?.specialty ?: "") }
+    var doctor by remember { mutableStateOf(v?.doctor ?: "") }
+    var reason by remember { mutableStateOf(v?.reason ?: "") }
+    var result by remember { mutableStateOf(v?.result ?: "") }
+    var photo by remember { mutableStateOf(v?.photo) }
+    var remind by remember { mutableIntStateOf(v?.remindMinutes ?: 60) }
+    FormDialog(
+        title = stringResource(if (v == null) R.string.visit_add else R.string.visit_edit),
+        onDismiss = close,
+        onSave = {
+            val base = v ?: Visit(childId = child.id, time = 0)
+            vm.save(
+                base.copy(
+                    time = millisOf(day, time), specialty = specialty.trim(), doctor = doctor.trim(),
+                    reason = reason.trim(), result = result.trim(), photo = photo, remindMinutes = remind,
+                ),
+                v?.photo,
+            )
+            close()
+        },
+        onDelete = v?.let { { vm.delete(it); close() } },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateField(stringResource(R.string.f_date), day, { if (it != null) day = it }, modifier = Modifier.weight(1.4f))
+            TimeField(stringResource(R.string.f_time), time, { time = it }, modifier = Modifier.weight(1f))
+        }
+        TextInput(stringResource(R.string.f_specialty), specialty, { specialty = it })
+        TextInput(stringResource(R.string.f_doctor), doctor, { doctor = it })
+        TextInput(stringResource(R.string.f_reason), reason, { reason = it }, singleLine = false)
+        TextInput(stringResource(R.string.f_result), result, { result = it }, singleLine = false)
+        Text(stringResource(R.string.f_remind), style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            listOf(0 to R.string.remind_none, 60 to R.string.remind_1h, 180 to R.string.remind_3h, 1440 to R.string.remind_1d).forEach { (min, res) ->
+                FilterChip(selected = remind == min, onClick = { remind = min }, label = { Text(stringResource(res)) })
+            }
+        }
+        Text(stringResource(R.string.f_photo_doc), style = MaterialTheme.typography.labelLarge)
+        PhotoField(photo) { photo = it }
+    }
+}
+
+@Composable
+private fun IllnessForm(i: Illness?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    var name by remember { mutableStateOf(i?.name ?: "") }
+    var start by remember { mutableLongStateOf(i?.startDay ?: today()) }
+    var end by remember { mutableStateOf<Long?>(i?.endDay) }
+    var temp by remember { mutableStateOf(Texts.numberInput(i?.maxTemp)) }
+    var meds by remember { mutableStateOf(i?.medicines ?: "") }
+    var note by remember { mutableStateOf(i?.note ?: "") }
+    val t = Texts.parseNumber(temp)
+    val valid = name.isNotBlank() && (temp.isBlank() || (t != null && t in 34.0..43.0)) && (end == null || end!! >= start)
+    FormDialog(
+        title = stringResource(if (i == null) R.string.ill_add else R.string.ill_edit),
+        onDismiss = close,
+        saveEnabled = valid,
+        onSave = {
+            vm.save(
+                Illness(
+                    id = i?.id ?: 0, childId = child.id, name = name.trim(), startDay = start, endDay = end,
+                    maxTemp = t, medicines = meds.trim(), note = note.trim(),
+                ),
+            )
+            close()
+        },
+        onDelete = i?.let { { vm.delete(it); close() } },
+    ) {
+        TextInput(stringResource(R.string.f_diagnosis), name, { name = it })
+        DateField(stringResource(R.string.f_start), start, { if (it != null) start = it })
+        DateField(stringResource(R.string.f_end), end, { end = it }, allowClear = true)
+        TextInput(stringResource(R.string.f_temp), temp, { temp = it }, keyboard = KeyboardType.Decimal, suffix = "°C")
+        TextInput(stringResource(R.string.f_medicines), meds, { meds = it }, singleLine = false)
+        TextInput(stringResource(R.string.f_note), note, { note = it }, singleLine = false)
+    }
+}
+
+@Composable
+private fun MomentForm(m: Moment?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    var title by remember { mutableStateOf(m?.title ?: "") }
+    var day by remember { mutableLongStateOf(m?.day ?: today()) }
+    var note by remember { mutableStateOf(m?.note ?: "") }
+    var photo by remember { mutableStateOf(m?.photo) }
+    val ideas = listOf(R.string.idea_smile, R.string.idea_tooth, R.string.idea_steps, R.string.idea_word, R.string.idea_birthday)
+    FormDialog(
+        title = stringResource(if (m == null) R.string.mom_add else R.string.mom_edit),
+        onDismiss = close,
+        saveEnabled = title.isNotBlank() || photo != null,
+        onSave = {
+            vm.save(Moment(id = m?.id ?: 0, childId = child.id, day = day, title = title.trim(), note = note.trim(), photo = photo), m?.photo)
+            close()
+        },
+        onDelete = m?.let { { vm.delete(it); close() } },
+    ) {
+        PhotoField(photo) { photo = it }
+        TextInput(stringResource(R.string.f_title), title, { title = it })
+        if (m == null && title.isBlank()) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ideas.forEach { res ->
+                    val s = stringResource(res)
+                    FilterChip(selected = false, onClick = { title = s }, label = { Text(s) })
+                }
+            }
+        }
+        DateField(stringResource(R.string.f_date), day, { if (it != null) day = it })
+        TextInput(stringResource(R.string.f_note), note, { note = it }, singleLine = false)
+    }
+}

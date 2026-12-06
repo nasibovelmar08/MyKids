@@ -1,0 +1,174 @@
+package az.elmnas.mykids.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Healing
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.Vaccines
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import az.elmnas.mykids.R
+import az.elmnas.mykids.data.Child
+import az.elmnas.mykids.data.VaccineStatus
+import az.elmnas.mykids.util.Texts
+import java.time.LocalDate
+
+@Composable
+fun HomeScreen(
+    vm: MainViewModel,
+    children: List<Child>,
+    child: Child,
+    onEdit: (Editor) -> Unit,
+    onTab: (Tab) -> Unit,
+    onPage: (Page) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val measurements by vm.measurements.collectAsStateWithLifecycle()
+    val vaccines by vm.vaccinations.collectAsStateWithLifecycle()
+    val visits by vm.visits.collectAsStateWithLifecycle()
+    val illnesses by vm.illnesses.collectAsStateWithLifecycle()
+    val moments by vm.moments.collectAsStateWithLifecycle()
+    val today = LocalDate.now().toEpochDay()
+
+    val lastHeight = measurements.firstOrNull { it.heightCm != null }?.heightCm
+    val lastWeight = measurements.firstOrNull { it.weightKg != null }?.weightKg
+    val next = VaccineStatus.next(vaccines)
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.tab_home), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { onPage(Page.SETTINGS) }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
+        }
+        ChildChips(children, child, vm::select) { onEdit(Editor.ChildE(null)) }
+
+        SummaryCard(Modifier.clickable { onEdit(Editor.ChildE(child)) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(child)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(child.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(Texts.age(ctx, child.birthDay), color = Color(0xFFE3E8FF))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat(stringResource(R.string.f_height), lastHeight?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_cm) } ?: "—", Modifier.weight(1f))
+                Stat(stringResource(R.string.f_weight), lastWeight?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) } ?: "—", Modifier.weight(1f))
+                Stat(stringResource(R.string.home_vaccine), next?.plannedDay?.let { Texts.inDays(ctx, it - today) } ?: "—", Modifier.weight(1f))
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile(Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.tile_growth), Modifier.weight(1f)) { onTab(Tab.GROWTH) }
+            Tile(Icons.Filled.Vaccines, stringResource(R.string.tab_vaccines), Modifier.weight(1f)) { onTab(Tab.VACCINES) }
+            Tile(Icons.Filled.LocalHospital, stringResource(R.string.tile_doctors), Modifier.weight(1f)) { onPage(Page.VISITS) }
+            Tile(Icons.Filled.Healing, stringResource(R.string.tile_illness), Modifier.weight(1f)) { onPage(Page.ILLNESSES) }
+        }
+
+        if (next != null) {
+            val state = VaccineStatus.of(next, today)
+            ItemCard(
+                title = Texts.vaccineFull(ctx, next),
+                subtitle = stringResource(R.string.home_next_vaccine) + " · " + Texts.date(ctx, next.plannedDay!!),
+                trailing = { VaccineStatePill(state) },
+                onClick = { onEdit(Editor.VaccineE(next)) },
+            )
+        }
+
+        SectionTitle(stringResource(R.string.home_recent))
+        val recent = buildList {
+            visits.forEach { v ->
+                val who = listOf(v.specialty, v.doctor).filter { it.isNotBlank() }.joinToString(", ").ifBlank { ctx.getString(R.string.visit_default) }
+                add(Recent(dayOf(v.time), who, Texts.dateTime(ctx, v.time), 0) { onEdit(Editor.VisitE(v)) })
+            }
+            illnesses.forEach { i ->
+                val t = i.maxTemp?.let { ", " + Texts.number(ctx, it) + "°" } ?: ""
+                add(Recent(i.startDay, i.name + t, Texts.date(ctx, i.startDay), 1) { onEdit(Editor.IllnessE(i)) })
+            }
+            moments.forEach { m ->
+                add(Recent(m.day, m.title.ifBlank { ctx.getString(R.string.tab_moments) }, Texts.date(ctx, m.day), 2) { onEdit(Editor.MomentE(m)) })
+            }
+            measurements.forEach { m ->
+                val parts = listOfNotNull(
+                    m.heightCm?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_cm) },
+                    m.weightKg?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) },
+                )
+                add(Recent(m.day, parts.joinToString(" · "), Texts.date(ctx, m.day), 3) { onEdit(Editor.MeasurementE(m)) })
+            }
+            vaccines.filter { it.doneDay != null }.forEach { v ->
+                add(Recent(v.doneDay!!, Texts.vaccineFull(ctx, v), Texts.date(ctx, v.doneDay), 4) { onEdit(Editor.VaccineE(v)) })
+            }
+        }.filter { it.day <= today }.sortedByDescending { it.day }.take(6)
+
+        if (recent.isEmpty()) EmptyText(stringResource(R.string.home_empty))
+        recent.forEach { r ->
+            val (label, color) = when (r.kind) {
+                0 -> stringResource(R.string.kind_visit) to MaterialTheme.colorScheme.primary
+                1 -> stringResource(R.string.kind_illness) to StatusColors.overdue()
+                2 -> stringResource(R.string.kind_moment) to StatusColors.done()
+                3 -> stringResource(R.string.kind_growth) to MaterialTheme.colorScheme.primary
+                else -> stringResource(R.string.kind_vaccine) to StatusColors.done()
+            }
+            ItemCard(r.title, r.sub, trailing = { Text(label, color = color, style = MaterialTheme.typography.labelMedium) }, onClick = r.open)
+        }
+        Spacer(Modifier.size(88.dp))
+    }
+}
+
+private class Recent(val day: Long, val title: String, val sub: String, val kind: Int, val open: () -> Unit)
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x1FFFFFFF)).padding(10.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFFE3E8FF))
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Tile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) }
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+    }
+}

@@ -1,0 +1,116 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Кэш Gradle: зависимости, сборочный кэш задач (build cache) — между запусками
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Read app version
+        run: |
+          APP_VERSION=$(grep '^VERSION=' version.properties | cut -d= -f2 | tr -d '[:space:]')
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "MyKids $APP_VERSION"
+
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Release signing: ON"
+          else
+            echo "::warning::SIGNING_KEYSTORE_BASE64 не задан — собирается debug APK"
+          fi
+
+      # Один запуск Gradle: тесты и сборка одного и того же варианта — код компилируется один раз.
+      # Тесты идут первыми: если упадут, APK не собирается.
+      - name: Test and build APK + AAB
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "${SIGNING_KEYSTORE_FILE:-}" ]; then
+            ./gradlew --stacktrace testReleaseUnitTest assembleRelease
+          else
+            ./gradlew --stacktrace testDebugUnitTest assembleDebug
+          fi
+          # Понятное имя файла: mykids-1.0.0.apk
+          for f in $(find app/build/outputs/apk -name '*.apk'); do
+            mv "$f" "$(dirname "$f")/mykids-${APP_VERSION}$(basename "$f" .apk | grep -o -- '-debug' || true).apk"
+          done
+
+      # Отчёт тестов — только если что-то упало: видно, какой тест и почему
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: test-report-${{ github.run_number }}
+          path: android/app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: mykids-apk-${{ github.run_number }}
+          path: ${{ env.SIGNING_KEYSTORE_FILE != '' && 'android/app/build/outputs/apk/release' || 'android/app/build/outputs/apk/debug' }}/mykids-*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check tag matches version.properties
+        run: |
+          APP_VERSION=$(grep '^VERSION=' android/version.properties | cut -d= -f2 | tr -d '[:space:]')
+          if [ "${GITHUB_REF_NAME}" != "v${APP_VERSION}" ]; then
+            echo "::error::Тег ${GITHUB_REF_NAME} не совпадает с версией v${APP_VERSION} в android/version.properties"
+            exit 1
+          fi
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: mykids-apk-${{ github.run_number }}
+          path: apk
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" $(find apk -name '*.apk') \
+            --repo "${GITHUB_REPOSITORY}" --title "MyKids ${APP_VERSION}" --notes-file RELEASE_NOTES.md

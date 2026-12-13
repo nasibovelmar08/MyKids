@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import az.elmnas.mykids.R
+import az.elmnas.mykids.data.TopButtons
 import kotlinx.coroutines.launch
 
 /** Вкладки нижней панели — страницы одного пролистываемого экрана (как в MyWallet). */
@@ -152,19 +153,29 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                                 }
                             },
                             actions = {
-                                IconButton(onClick = { page = Page.SETTINGS }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
-                                Box {
-                                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
-                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                        MenuItem(Icons.Filled.LocalHospital, stringResource(R.string.tile_doctors)) { menuOpen = false; page = Page.VISITS }
-                                        MenuItem(Icons.Filled.Healing, stringResource(R.string.tile_illness)) { menuOpen = false; page = Page.ILLNESSES }
-                                        HorizontalDivider()
-                                        MenuItem(Icons.Filled.PictureAsPdf, stringResource(R.string.pdf_button)) {
-                                            menuOpen = false
-                                            scope.launch { openReport(ctx, current) }
+                                // Как в MyWallet: до трёх значков, «⋮» — только если кнопок больше
+                                // или «Настройки» убраны из значков
+                                val layout = TopButtons.layout(settings.topButtons)
+                                fun run(id: String) {
+                                    when (id) {
+                                        TopButtons.VISITS -> page = Page.VISITS
+                                        TopButtons.ILLNESSES -> page = Page.ILLNESSES
+                                        TopButtons.PDF -> scope.launch { openReport(ctx, current) }
+                                        TopButtons.BACKUP -> page = Page.BACKUP
+                                        else -> page = Page.SETTINGS
+                                    }
+                                }
+                                layout.icons.forEach { id ->
+                                    IconButton(onClick = { run(id) }) { Icon(topIcon(id), topLabel(id)) }
+                                }
+                                if (layout.menu.isNotEmpty()) {
+                                    Box {
+                                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+                                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                            layout.menu.forEach { id ->
+                                                MenuItem(topIcon(id), topLabel(id)) { menuOpen = false; run(id) }
+                                            }
                                         }
-                                        MenuItem(Icons.Filled.Backup, stringResource(R.string.set_backup)) { menuOpen = false; page = Page.BACKUP }
-                                        MenuItem(Icons.Filled.Settings, stringResource(R.string.settings)) { menuOpen = false; page = Page.SETTINGS }
                                     }
                                 }
                             },
@@ -273,6 +284,25 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
         if (e != null) EditorHost(e, current, vm) { editor = null }
     }
 }
+
+fun topIcon(id: String): ImageVector = when (id) {
+    TopButtons.VISITS -> Icons.Filled.LocalHospital
+    TopButtons.ILLNESSES -> Icons.Filled.Healing
+    TopButtons.PDF -> Icons.Filled.PictureAsPdf
+    TopButtons.BACKUP -> Icons.Filled.Backup
+    else -> Icons.Filled.Settings
+}
+
+@Composable
+fun topLabel(id: String): String = stringResource(
+    when (id) {
+        TopButtons.VISITS -> R.string.tile_doctors
+        TopButtons.ILLNESSES -> R.string.tile_illness
+        TopButtons.PDF -> R.string.pdf_button
+        TopButtons.BACKUP -> R.string.set_backup
+        else -> R.string.settings
+    },
+)
 
 @Composable
 private fun MenuItem(icon: ImageVector, text: String, onClick: () -> Unit) {

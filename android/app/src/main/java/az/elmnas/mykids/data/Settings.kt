@@ -17,7 +17,42 @@ data class AppSettings(
     val lockDelaySec: Int = 0,
     /** Последний релиз, для которого показано «Что нового». */
     val seenRelease: Int = 0,
+    /** Кнопки верхней панели (как в MyWallet): «-» перед id — выключена. */
+    val topButtons: String = TopButtons.DEFAULT,
 )
+
+/** Кнопки верхней панели: до [MAX_ICONS] значков, остальные и «Настройки» (если выключены) — в меню «⋮». */
+object TopButtons {
+    const val VISITS = "visits"
+    const val ILLNESSES = "illnesses"
+    const val PDF = "pdf"
+    const val BACKUP = "backup"
+    const val SETTINGS = "settings"
+    const val DEFAULT = "visits,illnesses,settings,-pdf,-backup"
+    const val MAX_ICONS = 3
+    private val ALL = listOf(VISITS, ILLNESSES, PDF, BACKUP, SETTINGS)
+
+    /** Все кнопки по порядку с признаком «включена». */
+    fun parse(s: String): List<Pair<String, Boolean>> {
+        val list = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            .map { if (it.startsWith("-")) it.drop(1) to false else it to true }
+            .filter { it.first in ALL }.distinctBy { it.first }.toMutableList()
+        ALL.forEach { id -> if (list.none { it.first == id }) list += id to false }
+        return list
+    }
+
+    fun format(list: List<Pair<String, Boolean>>): String =
+        list.joinToString(",") { (id, on) -> if (on) id else "-$id" }
+
+    data class Layout(val icons: List<String>, val menu: List<String>)
+
+    fun layout(s: String): Layout {
+        val on = parse(s).filter { it.second }.map { it.first }
+        val icons = on.take(MAX_ICONS)
+        val menu = on.drop(MAX_ICONS) + (if (SETTINGS !in on) listOf(SETTINGS) else emptyList())
+        return Layout(icons, menu)
+    }
+}
 
 data class PinState(val hash: String?, val length: Int, val fails: Int, val blockedUntil: Long)
 
@@ -36,6 +71,7 @@ class Settings(ctx: Context) {
         selectedChildId = sp.getLong("child", 0),
         lockDelaySec = sp.getInt("lock_delay", 0),
         seenRelease = sp.getInt("seen_release", 0),
+        topButtons = sp.getString("top_buttons", TopButtons.DEFAULT) ?: TopButtons.DEFAULT,
     )
 
     private fun refresh() { _flow.value = read() }
@@ -44,6 +80,7 @@ class Settings(ctx: Context) {
     fun setBiometric(v: Boolean) { sp.edit().putBoolean("biometric", v).apply(); refresh() }
     fun setRemindHour(v: Int) { sp.edit().putInt("remind_hour", v).apply(); refresh() }
     fun setLockDelay(v: Int) { sp.edit().putInt("lock_delay", v).apply(); refresh() }
+    fun setTopButtons(v: String) { sp.edit().putString("top_buttons", v).apply(); refresh() }
     fun markReleaseSeen(id: Int) { sp.edit().putInt("seen_release", id).apply(); refresh() }
     fun selectChild(id: Long) { sp.edit().putLong("child", id).apply(); refresh() }
 

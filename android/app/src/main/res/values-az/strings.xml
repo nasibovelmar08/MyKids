@@ -238,6 +238,8 @@
     <string name="ill_empty_action">Xəstəlik əlavə et</string>
     <string name="growth_empty_action">Ölçü əlavə et</string>
     <string name="mom_empty_action">An əlavə et</string>
+    <string name="set_top_bar">Yuxarı panel</string>
+    <string name="set_top_bar_hint">Nişan kimi 3 düyməyə qədər görünür. Qalanları, həmçinin söndürülsə «Ayarlar», ⋮ menyusundadır.</string>
     <plurals name="years">
         <item quantity="one">%d il</item>
         <item quantity="other">%d il</item>

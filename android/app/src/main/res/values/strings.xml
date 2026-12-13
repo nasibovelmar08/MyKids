@@ -239,6 +239,8 @@
     <string name="ill_empty_action">Add illness</string>
     <string name="growth_empty_action">Add measurement</string>
     <string name="mom_empty_action">Add moment</string>
+    <string name="set_top_bar">Top bar</string>
+    <string name="set_top_bar_hint">Up to 3 buttons are shown as icons. The rest, and Settings if turned off, go to the ⋮ menu.</string>
     <plurals name="years">
         <item quantity="one">%d year</item>
         <item quantity="other">%d years</item>

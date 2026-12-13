@@ -42,24 +42,18 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            2, "1.0.2", "13.12.2026",
+            3, "1.0.3", "13.12.2026",
             ru = listOf(
-                "Окна и меню выглядят как в MyWallet: те же цвета, скругления и фон",
-                "Форма записи открывается экраном со стрелкой «назад» и кнопкой «Сохранить» внизу, как «Новая операция» в MyWallet",
-                "Меню «+» на Главной — список со значками",
-                "Кнопка «Удалить» в окнах подтверждения — красная",
+                "Верхняя панель как в MyWallet: до трёх значков, меню «⋮» появляется, только если кнопок больше трёх",
+                "В настройках новый раздел «Верхняя панель»: выберите, какие кнопки показывать (врачи, болезни, PDF, бэкап, настройки)",
             ),
             az = listOf(
-                "Pəncərələr və menyular MyWallet-dəki kimidir: eyni rənglər, künclər və fon",
-                "Qeyd forması «geri» oxu və aşağıda «Yadda saxla» düyməsi olan ekran kimi açılır, MyWallet-dəki «Yeni əməliyyat» kimi",
-                "Əsas ekranda «+» menyusu — nişanlı siyahı",
-                "Təsdiq pəncərələrində «Sil» düyməsi qırmızıdır",
+                "Yuxarı panel MyWallet-dəki kimidir: üç nişana qədər, «⋮» menyusu yalnız düymələr üçdən çox olanda görünür",
+                "Ayarlarda yeni «Yuxarı panel» bölməsi: hansı düymələrin görünəcəyini seçin (həkimlər, xəstəliklər, PDF, ehtiyat nüsxə, ayarlar)",
             ),
             en = listOf(
-                "Dialogs and menus look like in MyWallet: same colors, corners and background",
-                "Record form opens as a screen with a back arrow and Save at the bottom, like New operation in MyWallet",
-                "The + menu on Home is a list with icons",
-                "Delete in confirmation dialogs is red",
+                "Top bar like in MyWallet: up to three icons, the ⋮ menu appears only when there are more than three buttons",
+                "New Top bar section in Settings: choose which buttons to show (doctors, illnesses, PDF, backup, settings)",
             ),
         ),
     )

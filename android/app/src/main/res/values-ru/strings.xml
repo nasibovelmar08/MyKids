@@ -238,6 +238,8 @@
     <string name="ill_empty_action">Добавить болезнь</string>
     <string name="growth_empty_action">Добавить измерение</string>
     <string name="mom_empty_action">Добавить момент</string>
+    <string name="set_top_bar">Верхняя панель</string>
+    <string name="set_top_bar_hint">Значками видны до 3 кнопок. Остальные, а также «Настройки», если их выключить, — в меню ⋮.</string>
     <plurals name="years">
         <item quantity="one">%d год</item>
         <item quantity="few">%d года</item>

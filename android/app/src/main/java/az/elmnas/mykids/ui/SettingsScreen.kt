@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -76,6 +77,7 @@ import az.elmnas.mykids.KidsApp
 import az.elmnas.mykids.R
 import az.elmnas.mykids.backup.Backup
 import az.elmnas.mykids.data.Child
+import az.elmnas.mykids.data.TopButtons
 import az.elmnas.mykids.notify.Reminders
 import az.elmnas.mykids.security.Biometric
 import az.elmnas.mykids.security.PinHasher
@@ -154,7 +156,36 @@ fun SettingsScreen(
                 Item(stringResource(R.string.set_theme), themeTitle) { themeDialog = true }
             }
 
-            // 3. Напоминания — строка со сводкой, настройки в окне
+            // 3. Верхняя панель — какие кнопки видны значками (как «Главный экран и меню» в MyWallet)
+            val top = TopButtons.parse(s.topButtons)
+            Fold(
+                stringResource(R.string.set_top_bar),
+                top.filter { it.second }.map { topLabel(it.first) }.joinToString(", ").ifEmpty { "—" },
+                Icons.Filled.Dashboard, open == "top", { toggle("top") },
+            ) {
+                Text(
+                    stringResource(R.string.set_top_bar_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                top.forEachIndexed { i, (id, on) ->
+                    ListItem(
+                        colors = clear(),
+                        leadingContent = { Icon(topIcon(id), null, tint = MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(topLabel(id)) },
+                        trailingContent = {
+                            Switch(checked = on, onCheckedChange = { v ->
+                                val list = top.toMutableList()
+                                list[i] = id to v
+                                app.settings.setTopButtons(TopButtons.format(list))
+                            })
+                        },
+                    )
+                }
+            }
+
+            // 4. Напоминания — строка со сводкой, настройки в окне
             NavRow(
                 stringResource(R.string.set_reminders),
                 stringResource(R.string.set_remind_summary, "%02d:00".format(s.remindHour)),

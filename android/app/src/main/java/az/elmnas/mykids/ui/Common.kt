@@ -207,7 +207,11 @@ fun rememberPhoto(path: String?, size: Int): ImageBitmap? {
     return state
 }
 
-/** Полноэкранная форма: заголовок, поля, кнопки «Сохранить» и «Удалить». */
+/**
+ * Форма записи — экран как «Новая операция» в MyWallet: верхняя панель со стрелкой «назад»,
+ * поля, внизу кнопка «Сохранить». Показывается поверх приложения (см. KidsRoot), «Назад» закрывает.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormDialog(
     title: String,
@@ -218,34 +222,36 @@ fun FormDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     val view = androidx.compose.ui.platform.LocalView.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().imePadding()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 36.dp, start = 4.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+    androidx.compose.material3.Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            androidx.compose.material3.TopAppBar(
+                windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                title = { Text(title) },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                actions = {
                     if (onDelete != null) {
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete)) }
                     }
-                }
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = content,
-                )
-                Button(
-                    onClick = { Haptics.confirm(view); onSave() },
-                    enabled = saveEnabled,
-                    colors = ButtonDefaults.buttonColors(containerColor = Lavender, contentColor = Color(0xFF101418)),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().padding(20.dp).height(52.dp),
-                ) { Text(stringResource(R.string.save)) }
-            }
-        }
+                },
+            )
+        },
+        bottomBar = {
+            Button(
+                enabled = saveEnabled && !saving,
+                onClick = { saving = true; Haptics.confirm(view); onSave() },
+                modifier = Modifier.fillMaxWidth().imePadding().padding(16.dp).height(52.dp),
+            ) { Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium) }
+        },
+    ) { pad ->
+        Column(
+            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
     }
     if (confirmDelete && onDelete != null) {
         ConfirmDialog(
@@ -262,7 +268,7 @@ fun ConfirmDialog(text: String, confirm: String, onConfirm: () -> Unit, onDismis
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(text) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

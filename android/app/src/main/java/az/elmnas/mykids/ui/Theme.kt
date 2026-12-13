@@ -12,40 +12,55 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 /** Стиль MyWallet («Банковский»): тёмный фон, синие карточки, лавандовые кнопки сохранения. */
-val BrandBlue = Color(0xFF3D55D0)
-val Lavender = Color(0xFFB4C0FF)
+val BrandBlue = Color(0xFF3D55CC)
+val Lavender = Color(0xFFAFC1FF)
 
-private val DarkScheme: ColorScheme = darkColorScheme(
-    primary = Lavender,
-    onPrimary = Color(0xFF101418),
-    primaryContainer = BrandBlue,
-    onPrimaryContainer = Color.White,
-    secondary = Lavender,
-    onSecondary = Color(0xFF101418),
-    secondaryContainer = Color(0xFF2A3763),
-    onSecondaryContainer = Color(0xFFE4E9FF),
-    tertiary = Lavender,
-    onTertiary = Color(0xFF101418),
-    background = Color(0xFF101418),
-    onBackground = Color(0xFFE6E9F2),
-    surface = Color(0xFF101418),
-    onSurface = Color(0xFFE6E9F2),
-    surfaceVariant = Color(0xFF262E40),
-    onSurfaceVariant = Color(0xFF9AA3B8),
-    surfaceTint = Lavender,
-    outline = Color(0xFF7F8AA3),
-    outlineVariant = Color(0xFF262E40),
+private fun darkScheme(
+    background: Long, card: Long, bar: Long, dialog: Long,
+    primary: Long, onPrimary: Long, primaryContainer: Long, onPrimaryContainer: Long,
+    secondaryContainer: Long, onSecondaryContainer: Long,
+    text: Long, muted: Long, outline: Long, line: Long,
+): ColorScheme = darkColorScheme(
+    primary = Color(primary),
+    onPrimary = Color(onPrimary),
+    primaryContainer = Color(primaryContainer),
+    onPrimaryContainer = Color(onPrimaryContainer),
+    secondary = Color(primary),
+    onSecondary = Color(onPrimary),
+    secondaryContainer = Color(secondaryContainer),
+    onSecondaryContainer = Color(onSecondaryContainer),
+    tertiary = Color(primary),
+    onTertiary = Color(onPrimary),
+    tertiaryContainer = Color(secondaryContainer),
+    onTertiaryContainer = Color(onSecondaryContainer),
+    background = Color(background),
+    onBackground = Color(text),
+    surface = Color(background),
+    onSurface = Color(text),
+    surfaceVariant = Color(line),
+    onSurfaceVariant = Color(muted),
+    surfaceTint = Color(primary),
+    outline = Color(outline),
+    outlineVariant = Color(line),
     error = Color(0xFFFF8A80),
     onError = Color(0xFF3B0A0A),
     errorContainer = Color(0xFF5A1F24),
     onErrorContainer = Color(0xFFFFDAD6),
-    surfaceDim = Color(0xFF101418),
-    surfaceBright = Color(0xFF222A40),
-    surfaceContainerLowest = Color(0xFF0B0E12),
-    surfaceContainerLow = Color(0xFF1B2234),
-    surfaceContainer = Color(0xFF161B26),
-    surfaceContainerHigh = Color(0xFF1F2740),
-    surfaceContainerHighest = Color(0xFF1B2234),
+    surfaceDim = Color(background),
+    surfaceBright = Color(dialog),
+    surfaceContainerLowest = Color(background),
+    surfaceContainerLow = Color(card),
+    surfaceContainer = Color(bar),
+    surfaceContainerHigh = Color(dialog),
+    surfaceContainerHighest = Color(card),
+)
+
+/** Те же цвета, что у «Банковского» оформления MyWallet. */
+private val DarkScheme = darkScheme(
+    background = 0xFF0E1320, card = 0xFF182036, bar = 0xFF0B101C, dialog = 0xFF1B2440,
+    primary = 0xFFAFC1FF, onPrimary = 0xFF0E1A4A, primaryContainer = 0xFF3D55CC, onPrimaryContainer = 0xFFFFFFFF,
+    secondaryContainer = 0xFF2A3763, onSecondaryContainer = 0xFFE4E9FF,
+    text = 0xFFF3F5FA, muted = 0xFFA3ADC2, outline = 0xFF8490AA, line = 0xFF263050,
 )
 
 private val LightScheme: ColorScheme = lightColorScheme(
@@ -59,6 +74,8 @@ private val LightScheme: ColorScheme = lightColorScheme(
     onSecondaryContainer = Color(0xFF14204F),
     tertiary = Color(0xFF2F49C2),
     onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE3E9FC),
+    onTertiaryContainer = Color(0xFF14204F),
     background = Color(0xFFF3F5FA),
     onBackground = Color(0xFF121826),
     surface = Color(0xFFF3F5FA),
@@ -81,17 +98,20 @@ private val LightScheme: ColorScheme = lightColorScheme(
     surfaceContainerHighest = Color.White,
 )
 
+/** Скругления как в MyWallet. */
+private fun shapesOf(small: Int, medium: Int, large: Int) = Shapes(
+    extraSmall = RoundedCornerShape((small / 2).dp),
+    small = RoundedCornerShape(small.dp),
+    medium = RoundedCornerShape(medium.dp),
+    large = RoundedCornerShape(large.dp),
+    extraLarge = RoundedCornerShape((large + 4).dp),
+)
+
 @Composable
 fun KidsTheme(dark: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (dark) DarkScheme else LightScheme,
-        shapes = Shapes(
-            extraSmall = RoundedCornerShape(6.dp),
-            small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(16.dp),
-            large = RoundedCornerShape(20.dp),
-            extraLarge = RoundedCornerShape(28.dp),
-        ),
+        shapes = shapesOf(12, 18, 24),
         content = content,
     )
 }

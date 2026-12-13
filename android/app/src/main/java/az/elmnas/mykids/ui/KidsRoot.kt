@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -234,15 +235,18 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
             text = {
                 Column {
                     listOf(
-                        R.string.qa_measurement to Editor.MeasurementE(null),
-                        R.string.qa_vaccine to Editor.VaccineE(null),
-                        R.string.qa_visit to Editor.VisitE(null),
-                        R.string.qa_illness to Editor.IllnessE(null),
-                        R.string.qa_moment to Editor.MomentE(null),
-                    ).forEach { (res, e) ->
-                        TextButton(onClick = { quickAdd = false; editor = e }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(res), modifier = Modifier.fillMaxWidth())
-                        }
+                        Triple(R.string.qa_measurement, Icons.AutoMirrored.Filled.ShowChart, Editor.MeasurementE(null)),
+                        Triple(R.string.qa_vaccine, Icons.Filled.Vaccines, Editor.VaccineE(null)),
+                        Triple(R.string.qa_visit, Icons.Filled.LocalHospital, Editor.VisitE(null)),
+                        Triple(R.string.qa_illness, Icons.Filled.Healing, Editor.IllnessE(null)),
+                        Triple(R.string.qa_moment, Icons.Filled.PhotoLibrary, Editor.MomentE(null)),
+                    ).forEach { (res, icon, e) ->
+                        androidx.compose.material3.ListItem(
+                            colors = clear(),
+                            modifier = Modifier.clickable { quickAdd = false; editor = e },
+                            leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text(stringResource(res)) },
+                        )
                     }
                 }
             },
@@ -260,7 +264,14 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
         )
     }
 
-    editor?.let { e -> EditorHost(e, current, vm) { editor = null } }
+    // Форма — экран поверх приложения с плавным появлением (как «Новая операция» в MyWallet)
+    AnimatedContent(
+        editor,
+        transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
+        label = "editor",
+    ) { e ->
+        if (e != null) EditorHost(e, current, vm) { editor = null }
+    }
 }
 
 @Composable

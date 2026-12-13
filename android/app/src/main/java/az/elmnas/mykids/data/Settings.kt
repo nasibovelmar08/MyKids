@@ -13,6 +13,10 @@ data class AppSettings(
     /** Час напоминания о прививке накануне (0–23). */
     val remindHour: Int = 10,
     val selectedChildId: Long = 0,
+    /** Через сколько секунд в фоне закрывать приложение PIN-ом: 0, 60, 300 (как в MyWallet). */
+    val lockDelaySec: Int = 0,
+    /** Последний релиз, для которого показано «Что нового». */
+    val seenRelease: Int = 0,
 )
 
 data class PinState(val hash: String?, val length: Int, val fails: Int, val blockedUntil: Long)
@@ -30,6 +34,8 @@ class Settings(ctx: Context) {
         biometric = sp.getBoolean("biometric", true),
         remindHour = sp.getInt("remind_hour", 10),
         selectedChildId = sp.getLong("child", 0),
+        lockDelaySec = sp.getInt("lock_delay", 0),
+        seenRelease = sp.getInt("seen_release", 0),
     )
 
     private fun refresh() { _flow.value = read() }
@@ -37,6 +43,8 @@ class Settings(ctx: Context) {
     fun setTheme(v: String) { sp.edit().putString("theme", v).apply(); refresh() }
     fun setBiometric(v: Boolean) { sp.edit().putBoolean("biometric", v).apply(); refresh() }
     fun setRemindHour(v: Int) { sp.edit().putInt("remind_hour", v).apply(); refresh() }
+    fun setLockDelay(v: Int) { sp.edit().putInt("lock_delay", v).apply(); refresh() }
+    fun markReleaseSeen(id: Int) { sp.edit().putInt("seen_release", id).apply(); refresh() }
     fun selectChild(id: Long) { sp.edit().putLong("child", id).apply(); refresh() }
 
     fun pinState() = PinState(

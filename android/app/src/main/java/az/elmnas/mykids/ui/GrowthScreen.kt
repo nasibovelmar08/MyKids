@@ -1,5 +1,7 @@
 package az.elmnas.mykids.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,14 +67,7 @@ fun GrowthScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text(
-                stringResource(R.string.growth_title, child.name),
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
-            )
-        }
-        item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 SegmentedButton(
                     selected = !weightTab, onClick = { weightTab = false },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
@@ -120,7 +115,11 @@ fun GrowthScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
             ItemCard(text, stringResource(R.string.growth_who_note))
         }
         item { SectionTitle(stringResource(R.string.growth_list)) }
-        if (list.isEmpty()) item { EmptyText(stringResource(R.string.growth_empty)) }
+        if (list.isEmpty()) item {
+            EmptyHint(stringResource(R.string.growth_empty), Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.growth_empty_action)) {
+                onEdit(Editor.MeasurementE(null))
+            }
+        }
         items(list, key = { it.id }) { m -> MeasurementRow(m, child) { onEdit(Editor.MeasurementE(m)) } }
         item { Spacer(Modifier.size(88.dp)) }
     }
@@ -134,10 +133,12 @@ private fun MeasurementRow(m: Measurement, child: Child, onClick: () -> Unit) {
         m.weightKg?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) },
         m.headCm?.let { ctx.getString(R.string.head_short) + " " + Texts.number(ctx, it) },
     )
+    val menu = LocalItemMenu.current
     ItemCard(
         title = Texts.date(ctx, m.day),
         subtitle = Texts.age(ctx, child.birthDay, m.day) + (if (m.note.isNotBlank()) " · " + m.note else ""),
         trailing = { Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyLarge) },
+        onLongClick = { menu(ItemMenu(Editor.MeasurementE(m), Texts.date(ctx, m.day), parts.joinToString(" · "))) },
         onClick = onClick,
     )
 }

@@ -5,152 +5,323 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import az.elmnas.mykids.BuildConfig
 import az.elmnas.mykids.KidsApp
 import az.elmnas.mykids.R
 import az.elmnas.mykids.backup.Backup
+import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.notify.Reminders
 import az.elmnas.mykids.security.Biometric
 import az.elmnas.mykids.security.PinHasher
 import az.elmnas.mykids.util.Lang
+import az.elmnas.mykids.util.Texts
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+/**
+ * Настройки как в MyWallet: разделы-карточки (открыт только один), выбор в окнах,
+ * «Защита» и «Напоминания» — строкой со сводкой и окном.
+ */
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(
+    children: List<Child>,
+    onBack: () -> Unit,
+    onEditor: (Editor) -> Unit,
+    snack: (String) -> Unit,
+    /** Раздел, открытый сразу (например, «backup» из меню). */
+    startSection: String = "",
+) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as KidsApp
     val s by app.settings.flow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var pinDialog by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(startSection) }
+    var pinDialog by remember { mutableStateOf<PinDialogMode?>(null) }
     var confirmRestore by remember { mutableStateOf<Uri?>(null) }
+    var langDialog by remember { mutableStateOf(false) }
+    var themeDialog by remember { mutableStateOf(false) }
+    var securityDialog by remember { mutableStateOf(false) }
+    var remindDialog by remember { mutableStateOf(false) }
     val lang = remember { Lang.saved(ctx) }
+    val biometricAvailable = remember { Biometric.available(ctx) }
 
-    fun toast(text: String) = Toast.makeText(ctx, text, Toast.LENGTH_LONG).show()
+    fun toggle(k: String) { open = if (open == k) "" else k }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
             val r = runCatching { withContext(Dispatchers.IO) { Backup.export(ctx, uri) } }
-            toast(r.fold({ ctx.getString(R.string.backup_saved, it.children, it.records) }, { ctx.getString(R.string.backup_error) }))
+            snack(r.fold({ ctx.getString(R.string.backup_saved, it.children, it.records) }, { ctx.getString(R.string.backup_error) }))
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) confirmRestore = uri
     }
 
-    Column(Modifier.fillMaxSize()) {
-        BackHeader(stringResource(R.string.settings), onBack)
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Group(stringResource(R.string.set_language)) {
-                Chips(
-                    listOf("" to stringResource(R.string.set_system)) + Lang.SUPPORTED.map { it to Lang.nativeName(it) },
-                    lang,
-                ) {
-                    Lang.save(ctx, it)
-                    Reminders.createChannel(ctx)
-                    (ctx as? Activity)?.recreate()
-                }
+    val langTitle = if (lang.isBlank()) stringResource(R.string.set_system) else Lang.nativeName(lang)
+    val themeTitle = when (s.theme) {
+        "light" -> stringResource(R.string.set_light)
+        "system" -> stringResource(R.string.set_system)
+        else -> stringResource(R.string.set_dark)
+    }
+
+    OverlayScreen(stringResource(R.string.settings), onBack) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())) {
+            // 1. Дети — то, что открывают чаще всего
+            Fold(
+                stringResource(R.string.set_children),
+                children.joinToString(", ") { it.name }.ifEmpty { "—" },
+                Icons.Filled.ChildCare, open == "children", { toggle("children") },
+            ) {
+                children.forEach { c -> Item(c.name, Texts.age(ctx, c.birthDay)) { onEditor(Editor.ChildE(c)) } }
+                Item(stringResource(R.string.child_add), null) { onEditor(Editor.ChildE(null)) }
             }
-            Group(stringResource(R.string.set_theme)) {
-                Chips(
-                    listOf("dark" to stringResource(R.string.set_dark), "light" to stringResource(R.string.set_light), "system" to stringResource(R.string.set_system)),
-                    s.theme,
-                ) { app.settings.setTheme(it) }
+
+            // 2. Язык и тема — по строке, выбор в окне
+            Fold(
+                stringResource(R.string.set_lang_theme), "$langTitle · $themeTitle",
+                Icons.Filled.Language, open == "lang", { toggle("lang") },
+            ) {
+                Item(stringResource(R.string.set_language), langTitle) { langDialog = true }
+                Item(stringResource(R.string.set_theme), themeTitle) { themeDialog = true }
             }
-            Group(stringResource(R.string.set_reminders)) {
-                Text(stringResource(R.string.set_remind_hour), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Chips(listOf(8, 9, 10, 12, 18, 20).map { it.toString() to "%02d:00".format(it) }, s.remindHour.toString()) {
-                    app.settings.setRemindHour(it.toInt())
-                    scope.launch(Dispatchers.IO) { Reminders.rescheduleAll(ctx) }
-                }
-                if (!Reminders.canExact(ctx) && Build.VERSION.SDK_INT >= 31) {
-                    TextButton(onClick = {
-                        app.lock.allowExternalOnce()
-                        runCatching {
-                            ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)))
-                        }
-                    }) { Text(stringResource(R.string.set_exact_alarms)) }
-                }
+
+            // 3. Напоминания — строка со сводкой, настройки в окне
+            NavRow(
+                stringResource(R.string.set_reminders),
+                stringResource(R.string.set_remind_summary, "%02d:00".format(s.remindHour)),
+                Icons.Filled.Notifications,
+            ) { remindDialog = true }
+
+            // 4. Защита
+            val lockSummary = when {
+                !s.lockEnabled -> stringResource(R.string.sec_off)
+                s.biometric && biometricAvailable -> stringResource(R.string.sec_pin_finger) + " · " + lockDelayLabel(s.lockDelaySec)
+                else -> stringResource(R.string.sec_pin) + " · " + lockDelayLabel(s.lockDelaySec)
             }
-            Group(stringResource(R.string.set_security)) {
-                SwitchRow(stringResource(R.string.set_pin), s.lockEnabled) { on ->
-                    if (on) pinDialog = true else app.lock.disable()
-                }
-                if (s.lockEnabled) {
-                    TextButton(onClick = { pinDialog = true }) { Text(stringResource(R.string.set_change_pin)) }
-                    if (Biometric.available(ctx)) {
-                        SwitchRow(stringResource(R.string.set_fingerprint), s.biometric) { app.settings.setBiometric(it) }
-                    }
-                }
-            }
-            Group(stringResource(R.string.set_backup)) {
-                Text(stringResource(R.string.set_backup_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = {
+            NavRow(stringResource(R.string.set_security), lockSummary, Icons.Filled.Lock) { securityDialog = true }
+
+            // 5. Бэкап
+            Fold(
+                stringResource(R.string.set_backup), stringResource(R.string.backup_summary),
+                Icons.Filled.Backup, open == "backup", { toggle("backup") },
+            ) {
+                Text(
+                    stringResource(R.string.set_backup_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                Item(stringResource(R.string.backup_export), null) {
                     app.lock.allowExternalOnce()
                     exportLauncher.launch("MyKids_${LocalDate.now()}.zip")
-                }) { Text(stringResource(R.string.backup_export)) }
-                TextButton(onClick = {
+                }
+                Item(stringResource(R.string.backup_import), null) {
                     app.lock.allowExternalOnce()
                     importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                }) { Text(stringResource(R.string.backup_import)) }
+                }
             }
-            Group(stringResource(R.string.set_about)) {
-                Text("MyKids " + BuildConfig.VERSION_NAME)
-                Text(stringResource(R.string.set_about_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            // 6. О приложении: версия на самой строке, внутри — «Что нового»
+            Fold(
+                stringResource(R.string.set_about), "MyKids ${BuildConfig.VERSION_NAME}",
+                Icons.Filled.Info, open == "about", { toggle("about") },
+            ) {
+                Text(
+                    stringResource(R.string.set_about_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                HorizontalDivider()
+                ChangelogList()
             }
-            Spacer(Modifier.size(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 
-    if (pinDialog) PinSetupDialog(onDismiss = { pinDialog = false }) { pin ->
-        scope.launch {
-            app.lock.setPin(pin)
-            pinDialog = false
-            toast(ctx.getString(R.string.pin_set))
+    if (langDialog) {
+        ChoiceDialog(
+            title = stringResource(R.string.set_language),
+            options = listOf("" to stringResource(R.string.set_system)) + Lang.SUPPORTED.map { it to Lang.nativeName(it) },
+            selected = lang,
+            onDismiss = { langDialog = false },
+        ) { code ->
+            langDialog = false
+            if (code != lang) {
+                Lang.save(ctx, code)
+                Reminders.createChannel(ctx)
+                (ctx as? Activity)?.recreate()
+            }
+        }
+    }
+    if (themeDialog) {
+        ChoiceDialog(
+            title = stringResource(R.string.set_theme),
+            options = listOf(
+                "dark" to stringResource(R.string.set_dark),
+                "light" to stringResource(R.string.set_light),
+                "system" to stringResource(R.string.set_system),
+            ),
+            selected = s.theme,
+            onDismiss = { themeDialog = false },
+        ) { id -> themeDialog = false; app.settings.setTheme(id) }
+    }
+    if (remindDialog) {
+        AlertDialog(
+            onDismissRequest = { remindDialog = false },
+            title = { Text(stringResource(R.string.set_reminders)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.set_remind_hour))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(8, 9, 10, 12, 18, 20).forEach { h ->
+                            FilterChip(
+                                selected = s.remindHour == h,
+                                onClick = {
+                                    app.settings.setRemindHour(h)
+                                    scope.launch(Dispatchers.IO) { Reminders.rescheduleAll(ctx) }
+                                },
+                                label = { Text("%02d:00".format(h)) },
+                            )
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.set_remind_dialog_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (Build.VERSION.SDK_INT >= 31 && !Reminders.canExact(ctx)) {
+                        TextButton(onClick = {
+                            app.lock.allowExternalOnce()
+                            runCatching {
+                                ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)))
+                            }
+                        }) { Text(stringResource(R.string.set_exact_alarms)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { remindDialog = false }) { Text(stringResource(R.string.done)) } },
+        )
+    }
+    if (securityDialog) {
+        AlertDialog(
+            onDismissRequest = { securityDialog = false },
+            title = { Text(stringResource(R.string.set_security)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (!s.lockEnabled) {
+                        Item(stringResource(R.string.sec_enable), stringResource(R.string.sec_enable_hint)) {
+                            securityDialog = false; pinDialog = PinDialogMode.Enable
+                        }
+                    } else {
+                        ListItem(
+                            colors = clear(),
+                            headlineContent = { Text(stringResource(R.string.set_fingerprint)) },
+                            supportingContent = {
+                                Text(stringResource(if (biometricAvailable) R.string.sec_finger_hint else R.string.sec_no_finger))
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = s.biometric && biometricAvailable,
+                                    onCheckedChange = { app.settings.setBiometric(it) },
+                                    enabled = biometricAvailable,
+                                )
+                            },
+                        )
+                        LockDelayRow(s.lockDelaySec) { app.settings.setLockDelay(it) }
+                        Item(stringResource(R.string.set_change_pin), null) { securityDialog = false; pinDialog = PinDialogMode.Change }
+                        Item(stringResource(R.string.sec_disable), null) { securityDialog = false; pinDialog = PinDialogMode.Disable }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { securityDialog = false }) { Text(stringResource(R.string.done)) } },
+        )
+    }
+    pinDialog?.let { mode ->
+        PinDialog(mode, onDismiss = { pinDialog = null }) { current, new ->
+            scope.launch {
+                if (current != null && !app.lock.verify(current)) {
+                    snack(ctx.getString(R.string.pin_wrong))
+                    return@launch
+                }
+                pinDialog = null
+                if (mode == PinDialogMode.Disable) {
+                    app.lock.disable()
+                    snack(ctx.getString(R.string.pin_off))
+                } else {
+                    app.lock.setPin(new)
+                    snack(ctx.getString(R.string.pin_set))
+                }
+            }
         }
     }
     confirmRestore?.let { uri ->
@@ -161,7 +332,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 confirmRestore = null
                 scope.launch {
                     val r = runCatching { withContext(Dispatchers.IO) { Backup.restore(ctx, uri) } }
-                    toast(r.fold({ ctx.getString(R.string.backup_restored, it.children, it.records) }, { ctx.getString(R.string.backup_bad_file) }))
+                    snack(r.fold({ ctx.getString(R.string.backup_restored, it.children, it.records) }, { ctx.getString(R.string.backup_bad_file) }))
                 }
             },
             onDismiss = { confirmRestore = null },
@@ -170,65 +341,188 @@ fun SettingsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
+private fun lockDelayLabel(sec: Int): String = stringResource(
+    when {
+        sec >= 300 -> R.string.lock_5m
+        sec >= 60 -> R.string.lock_1m
+        else -> R.string.lock_now
+    },
+)
+
+@Composable
+internal fun clear() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+/** Раздел настроек: заголовок с текущим значением, по нажатию раскрывается (как в MyWallet). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Fold(
+    title: String,
+    summary: String,
+    icon: ImageVector,
+    open: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val rotation by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(open) {
+        if (open) {
+            delay(320) // дождаться, пока свернётся прежний раздел и развернётся этот
+            bring.bringIntoView()
+        }
+    }
     Card(
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).bringIntoViewRequester(bring),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
+        ListItem(
+            colors = clear(),
+            modifier = Modifier.clickable(onClick = onToggle),
+            leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            supportingContent = {
+                Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            trailingContent = { Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(rotation)) },
+        )
+        AnimatedVisibility(visible = open) {
+            Column {
+                HorizontalDivider()
+                content()
+            }
         }
     }
 }
 
 @Composable
-private fun Chips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (id, label) ->
-            FilterChip(selected = id == selected, onClick = { if (id != selected) onSelect(id) }, label = { Text(label) })
-        }
+internal fun Item(title: String, subtitle: String?, onClick: () -> Unit) {
+    ListItem(
+        colors = clear(),
+        modifier = Modifier.clickable(onClick = onClick),
+        headlineContent = { Text(title) },
+        supportingContent = { if (subtitle != null) Text(subtitle) },
+    )
+}
+
+/** Строка-раздел без раскрытия: название, текущее состояние, по нажатию — окно. */
+@Composable
+internal fun NavRow(title: String, summary: String, icon: ImageVector, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        ListItem(
+            colors = clear(),
+            modifier = Modifier.clickable(onClick = onClick),
+            leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            supportingContent = {
+                Text(summary, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        )
     }
 }
 
+/** Выбор одного варианта в окне (язык, тема). */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-@Composable
-private fun PinSetupDialog(onDismiss: () -> Unit, onSet: (String) -> Unit) {
-    var first by remember { mutableStateOf("") }
-    var second by remember { mutableStateOf("") }
-    val mismatch = second.length == first.length && second.isNotEmpty() && first != second
+internal fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.pin_new)) },
+        title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.pin_hint), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = first, onValueChange = { v -> first = v.filter { it.isDigit() }.take(PinHasher.MAX_LENGTH) },
-                    label = { Text(stringResource(R.string.pin_enter)) }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                )
-                OutlinedTextField(
-                    value = second, onValueChange = { v -> second = v.filter { it.isDigit() }.take(PinHasher.MAX_LENGTH) },
-                    label = { Text(stringResource(R.string.pin_repeat)) }, singleLine = true,
-                    isError = mismatch,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                )
-                if (mismatch) Text(stringResource(R.string.pin_mismatch), color = MaterialTheme.colorScheme.error)
+            Column {
+                options.forEach { (key, label) ->
+                    ListItem(
+                        colors = clear(),
+                        modifier = Modifier.selectable(selected = key == selected, role = Role.RadioButton) { onPick(key) },
+                        leadingContent = { RadioButton(selected = key == selected, onClick = null) },
+                        headlineContent = { Text(label) },
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun LockDelayRow(value: Int, onChange: (Int) -> Unit) {
+    ListItem(
+        colors = clear(),
+        headlineContent = { Text(stringResource(R.string.lock_delay)) },
+        supportingContent = {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0, 60, 300).forEach { v ->
+                    FilterChip(selected = value == v, onClick = { onChange(v) }, label = { Text(lockDelayLabel(v)) })
+                }
+            }
+        },
+    )
+}
+
+enum class PinDialogMode { Enable, Change, Disable }
+
+/** PIN: включить, сменить (нужен текущий), выключить (нужен текущий) — как в MyWallet. */
+@Composable
+private fun PinDialog(mode: PinDialogMode, onDismiss: () -> Unit, onSubmit: (current: String?, new: String) -> Unit) {
+    var current by remember { mutableStateOf("") }
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    val needCurrent = mode != PinDialogMode.Enable
+    val needNew = mode != PinDialogMode.Disable
+    val newOk = PinHasher.isValidPin(first) && first == second
+    val valid = (!needCurrent || PinHasher.isValidPin(current)) && (!needNew || newOk)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    when (mode) {
+                        PinDialogMode.Enable -> R.string.pin_new
+                        PinDialogMode.Change -> R.string.set_change_pin
+                        PinDialogMode.Disable -> R.string.sec_disable
+                    },
+                ),
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (needCurrent) PinField(current, { current = it }, stringResource(R.string.pin_current))
+                if (needNew) {
+                    PinField(first, { first = it }, stringResource(R.string.pin_new) + " · " + stringResource(R.string.pin_hint))
+                    PinField(second, { second = it }, stringResource(R.string.pin_repeat), isError = second.isNotEmpty() && second != first)
+                }
+                if (mode == PinDialogMode.Enable) {
+                    Text(
+                        stringResource(R.string.pin_forgot),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(enabled = PinHasher.isValidPin(first) && first == second, onClick = { onSet(first) }) { Text(stringResource(R.string.save)) }
+            TextButton(enabled = valid, onClick = { onSubmit(current.takeIf { needCurrent }, first) }) {
+                Text(stringResource(if (mode == PinDialogMode.Disable) R.string.turn_off else R.string.save))
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun PinField(value: String, onChange: (String) -> Unit, label: String, isError: Boolean = false) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { v -> if (v.length <= PinHasher.MAX_LENGTH && v.all { it in '0'..'9' }) onChange(v) },
+        label = { Text(label) },
+        singleLine = true,
+        isError = isError,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        modifier = Modifier.fillMaxWidth(),
     )
 }

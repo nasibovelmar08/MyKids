@@ -1,43 +1,72 @@
 package az.elmnas.mykids.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,73 +74,153 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import az.elmnas.mykids.R
+import kotlinx.coroutines.launch
 
-enum class Tab { HOME, GROWTH, VACCINES, MOMENTS }
-enum class Page { VISITS, ILLNESSES, SETTINGS }
+/** Вкладки нижней панели — страницы одного пролистываемого экрана (как в MyWallet). */
+enum class Tab(val title: Int, val icon: ImageVector) {
+    HOME(R.string.tab_home, Icons.Filled.Home),
+    GROWTH(R.string.tab_growth, Icons.AutoMirrored.Filled.ShowChart),
+    VACCINES(R.string.tab_vaccines, Icons.Filled.Vaccines),
+    MOMENTS(R.string.tab_moments, Icons.Filled.PhotoLibrary),
+}
 
+/** Экраны поверх вкладок. */
+enum class Page { VISITS, ILLNESSES, SETTINGS, BACKUP }
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KidsRoot(vm: MainViewModel = viewModel()) {
+    val ctx = LocalContext.current
     val children by vm.children.collectAsStateWithLifecycle()
     val child by vm.child.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    val settings by vm.settings.flow.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var editor by remember { mutableStateOf<Editor?>(null) }
     var quickAdd by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var itemMenu by remember { mutableStateOf<ItemMenu?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState { Tab.entries.size }
+
+    fun snack(text: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(text) } }
+    fun go(t: Tab) { page = null; scope.launch { pager.animateScrollToPage(t.ordinal) } }
 
     val list = children ?: return // ещё загружается
 
+    // «Что нового» — один раз после обновления; при первой установке не показываем
+    LaunchedEffect(list.isEmpty()) {
+        if (list.isEmpty() && settings.seenRelease < Changelog.LATEST) vm.settings.markReleaseSeen(Changelog.LATEST)
+    }
+    if (list.isNotEmpty() && settings.seenRelease < Changelog.LATEST) {
+        WhatsNewDialog { vm.settings.markReleaseSeen(Changelog.LATEST) }
+    }
+
+    // «Назад»: экран поверх → вкладки; любая вкладка, кроме первой, → Главная, а не выход
     BackHandler(enabled = page != null) { page = null }
-    BackHandler(enabled = page == null && tab != Tab.HOME) { tab = Tab.HOME }
+    BackHandler(enabled = page == null && pager.currentPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
 
     val current = child
-    if (list.isEmpty() || current == null) {
-        if (page == Page.SETTINGS) SettingsScreen { page = null }
-        else Welcome(onAdd = { editor = Editor.ChildE(null) }, onSettings = { page = Page.SETTINGS })
-    } else {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                if (page == null) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        NavItem(tab == Tab.HOME, Icons.Filled.Home, stringResource(R.string.tab_home)) { tab = Tab.HOME }
-                        NavItem(tab == Tab.GROWTH, Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.tab_growth)) { tab = Tab.GROWTH }
-                        NavItem(tab == Tab.VACCINES, Icons.Filled.Vaccines, stringResource(R.string.tab_vaccines)) { tab = Tab.VACCINES }
-                        NavItem(tab == Tab.MOMENTS, Icons.Filled.PhotoLibrary, stringResource(R.string.tab_moments)) { tab = Tab.MOMENTS }
-                    }
+    val tab = Tab.entries[pager.currentPage]
+
+    CompositionLocalProvider(LocalItemMenu provides { itemMenu = it }) {
+        if (list.isEmpty() || current == null) {
+            Box(Modifier.fillMaxSize()) {
+                if (page == Page.SETTINGS || page == Page.BACKUP) {
+                    SettingsScreen(list, { page = null }, { editor = it }, ::snack, if (page == Page.BACKUP) "backup" else "")
+                } else {
+                    Welcome(onAdd = { editor = Editor.ChildE(null) }, onRestore = { page = Page.BACKUP })
                 }
-            },
-            floatingActionButton = {
-                if (page != Page.SETTINGS) {
-                    FloatingActionButton(
-                        onClick = {
-                            when (page) {
-                                Page.VISITS -> editor = Editor.VisitE(null)
-                                Page.ILLNESSES -> editor = Editor.IllnessE(null)
-                                else -> when (tab) {
-                                    Tab.HOME -> quickAdd = true
-                                    Tab.GROWTH -> editor = Editor.MeasurementE(null)
-                                    Tab.VACCINES -> editor = Editor.VaccineE(null)
-                                    Tab.MOMENTS -> editor = Editor.MomentE(null)
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            }
+        } else {
+            Scaffold(
+                // Отступы от краёв уже даёт MainActivity
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(snackbar) },
+                topBar = {
+                    if (page == null) {
+                        TopAppBar(
+                            windowInsets = WindowInsets(0, 0, 0, 0),
+                            title = {
+                                Column {
+                                    Text(stringResource(tab.title))
+                                    if (list.size > 1 && tab != Tab.HOME) {
+                                        Text(current.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = { page = Page.SETTINGS }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
+                                Box {
+                                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                        MenuItem(Icons.Filled.LocalHospital, stringResource(R.string.tile_doctors)) { menuOpen = false; page = Page.VISITS }
+                                        MenuItem(Icons.Filled.Healing, stringResource(R.string.tile_illness)) { menuOpen = false; page = Page.ILLNESSES }
+                                        HorizontalDivider()
+                                        MenuItem(Icons.Filled.PictureAsPdf, stringResource(R.string.pdf_button)) {
+                                            menuOpen = false
+                                            scope.launch { openReport(ctx, current) }
+                                        }
+                                        MenuItem(Icons.Filled.Backup, stringResource(R.string.set_backup)) { menuOpen = false; page = Page.BACKUP }
+                                        MenuItem(Icons.Filled.Settings, stringResource(R.string.settings)) { menuOpen = false; page = Page.SETTINGS }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                },
+                bottomBar = {
+                    if (page == null) {
+                        NavigationBar {
+                            Tab.entries.forEach { t ->
+                                NavigationBarItem(
+                                    selected = tab == t,
+                                    onClick = { go(t) },
+                                    icon = { Icon(t.icon, null) },
+                                    label = { Text(stringResource(t.title), maxLines = 1) },
+                                )
+                            }
+                        }
+                    }
+                },
+                floatingActionButton = {
+                    if (page == null) {
+                        FloatingActionButton(onClick = {
+                            when (tab) {
+                                Tab.HOME -> quickAdd = true
+                                Tab.GROWTH -> editor = Editor.MeasurementE(null)
+                                Tab.VACCINES -> editor = Editor.VaccineE(null)
+                                Tab.MOMENTS -> editor = Editor.MomentE(null)
+                            }
+                        }) { Icon(Icons.Filled.Add, stringResource(R.string.add)) }
+                    }
+                },
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(if (page == null) padding else PaddingValues())) {
+                    val fade = tween<Float>(300)
+                    AnimatedContent(page, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "page") { p ->
+                        when (p) {
+                            Page.VISITS -> VisitsScreen(vm, current, { page = null }) { editor = it }
+                            Page.ILLNESSES -> IllnessesScreen(vm, current, { page = null }) { editor = it }
+                            Page.SETTINGS, Page.BACKUP ->
+                                SettingsScreen(list, { page = null }, { editor = it }, ::snack, if (p == Page.BACKUP) "backup" else "")
+                            null -> HorizontalPager(
+                                state = pager,
+                                modifier = Modifier.fillMaxSize(),
+                                // Соседние вкладки готовы заранее — при свайпе ничего не догружается
+                                beyondViewportPageCount = 1,
+                                // Перелистывается уже с пятой части экрана или быстрым смахиванием
+                                flingBehavior = PagerDefaults.flingBehavior(state = pager, snapPositionalThreshold = 0.2f),
+                            ) { i ->
+                                when (Tab.entries[i]) {
+                                    Tab.HOME -> HomeScreen(vm, list, current, { editor = it }, ::go) { page = it }
+                                    Tab.GROWTH -> GrowthScreen(vm, current) { editor = it }
+                                    Tab.VACCINES -> VaccinesScreen(vm, current) { editor = it }
+                                    Tab.MOMENTS -> MomentsScreen(vm, current) { editor = it }
                                 }
                             }
-                        },
-                        containerColor = BrandBlue,
-                        contentColor = Color.White,
-                        shape = RoundedCornerShape(18.dp),
-                    ) { Icon(Icons.Filled.Add, stringResource(R.string.add)) }
-                }
-            },
-        ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                when (page) {
-                    Page.VISITS -> VisitsScreen(vm, current, { page = null }) { editor = it }
-                    Page.ILLNESSES -> IllnessesScreen(vm, current, { page = null }) { editor = it }
-                    Page.SETTINGS -> SettingsScreen { page = null }
-                    null -> when (tab) {
-                        Tab.HOME -> HomeScreen(vm, list, current, { editor = it }, { tab = it }, { page = it })
-                        Tab.GROWTH -> GrowthScreen(vm, current) { editor = it }
-                        Tab.VACCINES -> VaccinesScreen(vm, current) { editor = it }
-                        Tab.MOMENTS -> MomentsScreen(vm, current) { editor = it }
+                        }
                     }
                 }
             }
@@ -142,21 +251,25 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
         )
     }
 
+    itemMenu?.let { m ->
+        ItemMenuDialog(
+            m,
+            onDismiss = { itemMenu = null },
+            onEdit = { editor = it },
+            onDelete = { vm.delete(it); snack(ctx.getString(R.string.deleted)) },
+        )
+    }
+
     editor?.let { e -> EditorHost(e, current, vm) { editor = null } }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.NavItem(
-    selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    NavigationBarItem(selected = selected, onClick = onClick, icon = { Icon(icon, null) }, label = { Text(label) })
+private fun MenuItem(icon: ImageVector, text: String, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(text) }, leadingIcon = { Icon(icon, null) }, onClick = onClick)
 }
 
 @Composable
-private fun Welcome(onAdd: () -> Unit, onSettings: () -> Unit) {
+private fun Welcome(onAdd: () -> Unit, onRestore: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -172,6 +285,6 @@ private fun Welcome(onAdd: () -> Unit, onSettings: () -> Unit) {
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text(stringResource(R.string.child_add)) }
-        TextButton(onClick = onSettings) { Text(stringResource(R.string.welcome_restore)) }
+        TextButton(onClick = onRestore) { Text(stringResource(R.string.welcome_restore)) }
     }
 }

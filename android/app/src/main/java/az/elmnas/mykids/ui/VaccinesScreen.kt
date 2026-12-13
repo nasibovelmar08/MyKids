@@ -1,5 +1,7 @@
 package az.elmnas.mykids.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Vaccines
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -56,20 +58,14 @@ fun VaccinesScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
     val next = VaccineStatus.next(list)
     val states = list.map { it to VaccineStatus.of(it, today) }
     val scope = rememberCoroutineScope()
+    val menu = LocalItemMenu.current
     // Порядок: просроченные, ближайшие, план, затем сделанные (свежие сверху)
     val ordered = states.filter { it.second != VaccineState.DONE }.sortedBy { it.first.plannedDay ?: Long.MAX_VALUE } +
         states.filter { it.second == VaccineState.DONE }.sortedByDescending { it.first.doneDay }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text(
-                stringResource(R.string.vac_title, child.name),
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
-            )
-        }
-        item {
-            SummaryCard {
+            SummaryCard(Modifier.padding(top = 8.dp)) {
                 if (next == null) {
                     Text(stringResource(R.string.vac_all_done), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 } else {
@@ -92,25 +88,23 @@ fun VaccinesScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
                 if (overdue > 0) Text(stringResource(R.string.vac_count_overdue, overdue), color = StatusColors.overdue())
             }
         }
-        if (list.isEmpty()) item { EmptyText(stringResource(R.string.vac_empty)) }
+        if (list.isEmpty()) item { EmptyHint(stringResource(R.string.vac_empty), Icons.Filled.Vaccines) }
         items(ordered, key = { it.first.id }) { (v, st) ->
             val sub = when (st) {
                 VaccineState.DONE -> Texts.date(ctx, v.doneDay!!) + (if (v.batch.isNotBlank()) " · " + ctx.getString(R.string.f_batch) + " " + v.batch else "")
                 VaccineState.OVERDUE -> ctx.getString(R.string.vac_was_due, Texts.date(ctx, v.plannedDay!!))
                 else -> v.plannedDay?.let { Texts.date(ctx, it) } ?: ctx.getString(R.string.vac_no_date)
             }
-            ItemCard(Texts.vaccineFull(ctx, v), sub, trailing = { VaccineStatePill(st) }, onClick = { onEdit(Editor.VaccineE(v)) })
+            ItemCard(
+                Texts.vaccineFull(ctx, v), sub, trailing = { VaccineStatePill(st) },
+                onLongClick = { menu(ItemMenu(Editor.VaccineE(v), Texts.vaccineFull(ctx, v), sub)) },
+                onClick = { onEdit(Editor.VaccineE(v)) },
+            )
         }
         item {
             Spacer(Modifier.height(4.dp))
             Button(
-                onClick = {
-                    scope.launch {
-                        val intent = withContext(Dispatchers.IO) { ReportPdf.build(ctx, child) }
-                        (ctx.applicationContext as KidsApp).lock.allowExternalOnce()
-                        try { ctx.startActivity(intent) } catch (_: ActivityNotFoundException) { }
-                    }
-                },
+                onClick = { scope.launch { openReport(ctx, child) } },
                 colors = ButtonDefaults.buttonColors(containerColor = Lavender, contentColor = Color(0xFF101418)),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -121,4 +115,11 @@ fun VaccinesScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
         }
         item { Spacer(Modifier.size(88.dp)) }
     }
+}
+
+/** PDF для врача: собрать и отдать системному меню «Поделиться». */
+suspend fun openReport(ctx: android.content.Context, child: Child) {
+    val intent = withContext(Dispatchers.IO) { ReportPdf.build(ctx, child) }
+    (ctx.applicationContext as KidsApp).lock.allowExternalOnce()
+    try { ctx.startActivity(intent) } catch (_: ActivityNotFoundException) { }
 }

@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,6 +103,7 @@ fun SummaryCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 }
 
 /** Карточка-строка списка. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ItemCard(
     title: String,
@@ -109,10 +111,15 @@ fun ItemCard(
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Долгое нажатие — меню «Изменить / Удалить» (как в MyWallet). */
+    onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Card(
-        modifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        modifier = modifier.fillMaxWidth().then(
+            if (onClick != null || onLongClick != null) Modifier.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
+            else Modifier,
+        ),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -211,6 +218,7 @@ fun FormDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    val view = androidx.compose.ui.platform.LocalView.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().imePadding()) {
@@ -230,7 +238,7 @@ fun FormDialog(
                     content = content,
                 )
                 Button(
-                    onClick = onSave,
+                    onClick = { Haptics.confirm(view); onSave() },
                     enabled = saveEnabled,
                     colors = ButtonDefaults.buttonColors(containerColor = Lavender, contentColor = Color(0xFF101418)),
                     shape = RoundedCornerShape(14.dp),
@@ -243,7 +251,7 @@ fun FormDialog(
         ConfirmDialog(
             text = stringResource(R.string.delete_confirm),
             confirm = stringResource(R.string.delete),
-            onConfirm = { confirmDelete = false; onDelete() },
+            onConfirm = { confirmDelete = false; Haptics.confirm(view); onDelete() },
             onDismiss = { confirmDelete = false },
         )
     }
@@ -420,4 +428,56 @@ fun BackHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         actions()
     }
+}
+
+/** Пустой список: значок, текст и кнопка действия (как EmptyHint в MyWallet). */
+@Composable
+fun EmptyHint(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), modifier = Modifier.size(56.dp))
+        }
+        Text(
+            text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (actionLabel != null && onAction != null) {
+            androidx.compose.material3.FilledTonalButton(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
+
+/** Экран поверх вкладок: верхняя панель с заголовком и стрелкой «назад» (как в MyWallet). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OverlayScreen(
+    title: String,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    floating: @Composable () -> Unit = {},
+    content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit,
+) {
+    androidx.compose.material3.Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            androidx.compose.material3.TopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                actions = actions,
+                windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+            )
+        },
+        floatingActionButton = floating,
+        content = content,
+    )
 }

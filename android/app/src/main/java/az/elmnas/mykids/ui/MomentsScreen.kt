@@ -1,8 +1,10 @@
 package az.elmnas.mykids.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +43,7 @@ import java.time.LocalDate
 fun MomentsScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
     val ctx = LocalContext.current
     val list by vm.moments.collectAsStateWithLifecycle()
+    val menu = LocalItemMenu.current
     // Группы по месяцам
     val groups = list.groupBy { LocalDate.ofEpochDay(it.day).withDayOfMonth(1).toEpochDay() }.toSortedMap(compareByDescending { it })
 
@@ -51,14 +54,11 @@ fun MomentsScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 96.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                stringResource(R.string.mom_title, child.name),
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
-            )
+        if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            EmptyHint(stringResource(R.string.mom_empty), Icons.Filled.PhotoLibrary, stringResource(R.string.mom_empty_action)) {
+                onEdit(Editor.MomentE(null))
+            }
         }
-        if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyText(stringResource(R.string.mom_empty)) }
         groups.forEach { (month, group) ->
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
@@ -68,7 +68,12 @@ fun MomentsScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            items(group, key = { it.id }) { m -> MomentTile(m) { onEdit(Editor.MomentE(m)) } }
+            items(group, key = { it.id }) { m ->
+                MomentTile(
+                    m,
+                    onLongClick = { menu(ItemMenu(Editor.MomentE(m), m.title.ifBlank { ctx.getString(R.string.kind_moment) }, Texts.date(ctx, m.day))) },
+                ) { onEdit(Editor.MomentE(m)) }
+            }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
@@ -82,11 +87,12 @@ fun MomentsScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
 }
 
 @Composable
-private fun MomentTile(m: Moment, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun MomentTile(m: Moment, onLongClick: () -> Unit, onClick: () -> Unit) {
     val bmp = rememberPhoto(m.photo, 400)
     Box(
         Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.BottomStart,
     ) {
         if (bmp != null) Image(bmp, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

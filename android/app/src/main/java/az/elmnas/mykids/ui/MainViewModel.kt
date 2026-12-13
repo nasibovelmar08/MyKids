@@ -71,4 +71,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun save(m: Moment, oldPhoto: String?) = viewModelScope.launch { repo.saveMoment(m, oldPhoto) }
     fun delete(m: Moment) = viewModelScope.launch { repo.deleteMoment(m) }
+
+    /** Удаление из меню долгого нажатия. */
+    fun delete(e: Editor) {
+        when (e) {
+            is Editor.ChildE -> e.child?.let { deleteChild(it) }
+            is Editor.MeasurementE -> e.m?.let { delete(it) }
+            is Editor.VaccineE -> e.v?.let { delete(it) }
+            is Editor.VisitE -> e.v?.let { delete(it) }
+            is Editor.IllnessE -> e.i?.let { delete(it) }
+            is Editor.MomentE -> e.m?.let { delete(it) }
+        }
+    }
 }

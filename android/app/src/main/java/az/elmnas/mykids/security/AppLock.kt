@@ -27,12 +27,23 @@ class AppLock(private val settings: Settings) {
 
     fun allowExternalOnce() { externalAllowed = true }
 
-    fun onAppStopped() {
+    @Volatile private var stoppedAt = 0L
+    @Volatile private var pendingDelayMs = -1L
+
+    /** Уход в фон (как в MyWallet): задержка 0 — закрыть сразу, иначе — при возврате, если прошло столько секунд. */
+    fun onAppStopped(now: Long = System.currentTimeMillis()) {
         if (externalAllowed) { externalAllowed = false; return }
-        if (settings.pinState().hash != null) _locked.value = true
+        if (settings.pinState().hash == null) return
+        val delaySec = settings.current.lockDelaySec
+        if (delaySec <= 0) _locked.value = true
+        else { stoppedAt = now; pendingDelayMs = delaySec * 1000L }
     }
 
-    fun onAppStarted() { externalAllowed = false }
+    fun onAppStarted(now: Long = System.currentTimeMillis()) {
+        externalAllowed = false
+        if (pendingDelayMs >= 0 && now - stoppedAt >= pendingDelayMs) _locked.value = true
+        pendingDelayMs = -1L
+    }
 
     fun unlockedByBiometric() { _locked.value = false }
 
@@ -58,6 +69,12 @@ class AppLock(private val settings: Settings) {
         val hash = withContext(Dispatchers.Default) { PinHasher.hash(pin) }
         settings.setPin(hash, pin.length)
         _locked.value = false
+    }
+
+    /** Смена или отключение PIN: сначала проверить текущий. */
+    suspend fun verify(pin: String): Boolean {
+        val hash = settings.pinState().hash ?: return true
+        return withContext(Dispatchers.Default) { PinHasher.verify(pin, hash) }
     }
 
     fun disable() {

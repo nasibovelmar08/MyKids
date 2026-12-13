@@ -18,7 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.Icon
@@ -60,6 +60,7 @@ fun HomeScreen(
     val illnesses by vm.illnesses.collectAsStateWithLifecycle()
     val moments by vm.moments.collectAsStateWithLifecycle()
     val today = LocalDate.now().toEpochDay()
+    val menu = LocalItemMenu.current
 
     val lastHeight = measurements.firstOrNull { it.heightCm != null }?.heightCm
     val lastWeight = measurements.firstOrNull { it.weightKg != null }?.weightKg
@@ -69,13 +70,16 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.tab_home), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { onPage(Page.SETTINGS) }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
-        }
+        Spacer(Modifier.size(2.dp))
         ChildChips(children, child, vm::select) { onEdit(Editor.ChildE(null)) }
 
-        SummaryCard(Modifier.clickable { onEdit(Editor.ChildE(child)) }) {
+        // Смахнуть карточку влево/вправо — соседний ребёнок (как полоска месяца в MyWallet)
+        val idx = children.indexOfFirst { it.id == child.id }
+        val swipe = if (children.size > 1) Modifier.stripSwipe(
+            onPrev = { vm.select(children[(idx - 1 + children.size) % children.size]) },
+            onNext = { vm.select(children[(idx + 1) % children.size]) },
+        ) else Modifier
+        SummaryCard(swipe.clickable { onEdit(Editor.ChildE(child)) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(child)
                 Spacer(Modifier.width(12.dp))
@@ -112,28 +116,28 @@ fun HomeScreen(
         val recent = buildList {
             visits.forEach { v ->
                 val who = listOf(v.specialty, v.doctor).filter { it.isNotBlank() }.joinToString(", ").ifBlank { ctx.getString(R.string.visit_default) }
-                add(Recent(dayOf(v.time), who, Texts.dateTime(ctx, v.time), 0) { onEdit(Editor.VisitE(v)) })
+                add(Recent(dayOf(v.time), who, Texts.dateTime(ctx, v.time), 0, Editor.VisitE(v)))
             }
             illnesses.forEach { i ->
                 val t = i.maxTemp?.let { ", " + Texts.number(ctx, it) + "°" } ?: ""
-                add(Recent(i.startDay, i.name + t, Texts.date(ctx, i.startDay), 1) { onEdit(Editor.IllnessE(i)) })
+                add(Recent(i.startDay, i.name + t, Texts.date(ctx, i.startDay), 1, Editor.IllnessE(i)))
             }
             moments.forEach { m ->
-                add(Recent(m.day, m.title.ifBlank { ctx.getString(R.string.tab_moments) }, Texts.date(ctx, m.day), 2) { onEdit(Editor.MomentE(m)) })
+                add(Recent(m.day, m.title.ifBlank { ctx.getString(R.string.tab_moments) }, Texts.date(ctx, m.day), 2, Editor.MomentE(m)))
             }
             measurements.forEach { m ->
                 val parts = listOfNotNull(
                     m.heightCm?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_cm) },
                     m.weightKg?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) },
                 )
-                add(Recent(m.day, parts.joinToString(" · "), Texts.date(ctx, m.day), 3) { onEdit(Editor.MeasurementE(m)) })
+                add(Recent(m.day, parts.joinToString(" · "), Texts.date(ctx, m.day), 3, Editor.MeasurementE(m)))
             }
             vaccines.filter { it.doneDay != null }.forEach { v ->
-                add(Recent(v.doneDay!!, Texts.vaccineFull(ctx, v), Texts.date(ctx, v.doneDay), 4) { onEdit(Editor.VaccineE(v)) })
+                add(Recent(v.doneDay!!, Texts.vaccineFull(ctx, v), Texts.date(ctx, v.doneDay), 4, Editor.VaccineE(v)))
             }
         }.filter { it.day <= today }.sortedByDescending { it.day }.take(6)
 
-        if (recent.isEmpty()) EmptyText(stringResource(R.string.home_empty))
+        if (recent.isEmpty()) EmptyHint(stringResource(R.string.home_empty), Icons.Filled.ChildCare)
         recent.forEach { r ->
             val (label, color) = when (r.kind) {
                 0 -> stringResource(R.string.kind_visit) to MaterialTheme.colorScheme.primary
@@ -142,13 +146,17 @@ fun HomeScreen(
                 3 -> stringResource(R.string.kind_growth) to MaterialTheme.colorScheme.primary
                 else -> stringResource(R.string.kind_vaccine) to StatusColors.done()
             }
-            ItemCard(r.title, r.sub, trailing = { Text(label, color = color, style = MaterialTheme.typography.labelMedium) }, onClick = r.open)
+            ItemCard(
+                r.title, r.sub, trailing = { Text(label, color = color, style = MaterialTheme.typography.labelMedium) },
+                onLongClick = { menu(ItemMenu(r.editor, r.title, r.sub)) },
+                onClick = { onEdit(r.editor) },
+            )
         }
         Spacer(Modifier.size(88.dp))
     }
 }
 
-private class Recent(val day: Long, val title: String, val sub: String, val kind: Int, val open: () -> Unit)
+private class Recent(val day: Long, val title: String, val sub: String, val kind: Int, val editor: Editor)
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {

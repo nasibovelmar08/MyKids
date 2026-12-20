@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Vaccines
@@ -100,6 +101,7 @@ fun HomeScreen(
             Tile(Icons.Filled.Vaccines, stringResource(R.string.tab_vaccines), Modifier.weight(1f)) { onTab(Tab.VACCINES) }
             Tile(Icons.Filled.LocalHospital, stringResource(R.string.tile_doctors), Modifier.weight(1f)) { onPage(Page.VISITS) }
             Tile(Icons.Filled.Healing, stringResource(R.string.tile_illness), Modifier.weight(1f)) { onPage(Page.ILLNESSES) }
+            Tile(Icons.Filled.School, stringResource(R.string.tile_activities), Modifier.weight(1f)) { onPage(Page.ACTIVITIES) }
         }
 
         if (next != null) {

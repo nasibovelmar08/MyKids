@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import az.elmnas.mykids.KidsApp
+import az.elmnas.mykids.data.Activity
+import az.elmnas.mykids.data.Attendance
 import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.data.Illness
 import az.elmnas.mykids.data.Measurement
@@ -46,6 +48,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val visits = perChild { db.visits().observe(it) }
     val illnesses = perChild { db.illnesses().observe(it) }
     val moments = perChild { db.moments().observe(it) }
+    val activities = perChild { db.activities().observe(it) }
+    val attendance = perChild { db.attendance().observeForChild(it) }
 
     fun select(c: Child) = settings.selectChild(c.id)
 
@@ -72,6 +76,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun save(m: Moment, oldPhoto: String?) = viewModelScope.launch { repo.saveMoment(m, oldPhoto) }
     fun delete(m: Moment) = viewModelScope.launch { repo.deleteMoment(m) }
 
+    fun save(a: Activity) = viewModelScope.launch { repo.saveActivity(a) }
+    fun delete(a: Activity) = viewModelScope.launch { repo.deleteActivity(a) }
+    fun markPaid(a: Activity, day: Long) = viewModelScope.launch { repo.markPaid(a, day) }
+
+    fun save(a: Attendance) = viewModelScope.launch { repo.saveAttendance(a) }
+    fun delete(a: Attendance) = viewModelScope.launch { repo.deleteAttendance(a) }
+
     /** Удаление из меню долгого нажатия. */
     fun delete(e: Editor) {
         when (e) {
@@ -81,6 +92,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is Editor.VisitE -> e.v?.let { delete(it) }
             is Editor.IllnessE -> e.i?.let { delete(it) }
             is Editor.MomentE -> e.m?.let { delete(it) }
+            is Editor.ActivityE -> e.a?.let { delete(it) }
+            is Editor.AttendanceE -> e.m?.let { delete(it) }
         }
     }
 }

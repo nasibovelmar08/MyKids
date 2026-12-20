@@ -265,4 +265,39 @@
         <item quantity="one">%d day ago</item>
         <item quantity="other">%d days ago</item>
     </plurals>
+    <!-- Доп. занятия (1.0.4) -->
+    <string name="tile_activities">Classes</string>
+    <string name="act_title">Classes · %1$s</string>
+    <string name="act_empty">No classes yet. Add English, swimming or any other class.</string>
+    <string name="act_empty_action">Add class</string>
+    <string name="qa_activity">Class</string>
+    <string name="act_add">New class</string>
+    <string name="act_edit">Class</string>
+    <string name="f_act_name">Class name</string>
+    <string name="f_act_days">Days</string>
+    <string name="f_pay_type">Payment</string>
+    <string name="pay_monthly">Once a month</string>
+    <string name="pay_lessons">Per number of lessons</string>
+    <string name="f_pay_day">Payment day of the month</string>
+    <string name="f_lessons">Lessons per payment</string>
+    <string name="f_shift">A missed lesson moves the payment</string>
+    <string name="f_shift_hint">For teachers who charge per visit: each missed lesson moves the payment to a later date</string>
+    <string name="f_paid_from">Paid period starts</string>
+    <string name="act_was">Attended</string>
+    <string name="act_missed">Missed</string>
+    <string name="f_miss_reason">Reason for missing</string>
+    <string name="act_miss_shifts">This lesson will move the payment to a later date</string>
+    <string name="act_mark_paid">Paid</string>
+    <string name="act_paid_confirm">Mark the payment as made? The next paid period starts on %1$s.</string>
+    <string name="act_attendance">Attendance</string>
+    <string name="act_att_empty">No marks yet. Mark each lesson as attended or missed.</string>
+    <string name="act_pay_overdue">Time to pay</string>
+    <string name="act_pay_today">Pay today</string>
+    <string name="act_no_days">No days set</string>
+    <string name="act_lessons_left">Lessons left: %1$d of %2$d</string>
+    <string name="act_pay_on">Payment: %1$s</string>
+    <plurals name="act_shifted">
+        <item quantity="one">moved by %d lesson</item>
+        <item quantity="other">moved by %d lessons</item>
+    </plurals>
 </resources>

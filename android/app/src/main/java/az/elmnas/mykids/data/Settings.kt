@@ -28,9 +28,10 @@ object TopButtons {
     const val PDF = "pdf"
     const val BACKUP = "backup"
     const val SETTINGS = "settings"
+    const val ACTIVITIES = "activities"
     const val DEFAULT = "visits,illnesses,settings,-pdf,-backup"
     const val MAX_ICONS = 3
-    private val ALL = listOf(VISITS, ILLNESSES, PDF, BACKUP, SETTINGS)
+    private val ALL = listOf(VISITS, ILLNESSES, ACTIVITIES, PDF, BACKUP, SETTINGS)
 
     /** Все кнопки по порядку с признаком «включена». */
     fun parse(s: String): List<Pair<String, Boolean>> {

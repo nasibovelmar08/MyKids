@@ -87,4 +87,21 @@ class Repository(private val ctx: Context, val db: KidsDatabase) {
         db.moments().delete(m)
         PhotoStore.delete(m.photo)
     }
+
+    suspend fun saveActivity(a: Activity) { db.activities().upsert(a) }
+    suspend fun deleteActivity(a: Activity) { db.activities().delete(a) } // отметки удаляются каскадом
+
+    /** Одна отметка на день: повторная отметка того же дня заменяет прежнюю. */
+    suspend fun saveAttendance(a: Attendance) {
+        db.withTransaction {
+            val same = db.attendance().find(a.activityId, a.day)
+            if (same != null && same.id != a.id) db.attendance().delete(same)
+            db.attendance().upsert(a)
+        }
+    }
+
+    suspend fun deleteAttendance(a: Attendance) { db.attendance().delete(a) }
+
+    /** «Оплачено»: новый оплаченный период начинается с даты оплаты. */
+    suspend fun markPaid(a: Activity, day: Long) { db.activities().upsert(a.copy(paidFrom = day)) }
 }

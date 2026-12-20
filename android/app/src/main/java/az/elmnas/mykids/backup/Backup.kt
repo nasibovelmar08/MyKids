@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import az.elmnas.mykids.KidsApp
+import az.elmnas.mykids.data.Activity
+import az.elmnas.mykids.data.Attendance
 import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.data.Illness
 import az.elmnas.mykids.data.Measurement
@@ -45,6 +47,8 @@ object Backup {
         val visits = db.visits().all()
         val ills = db.illnesses().all()
         val moments = db.moments().all()
+        val acts = db.activities().all()
+        val marks = db.attendance().all()
 
         val root = JSONObject()
         root.put("format", FORMAT)
@@ -78,6 +82,15 @@ object Backup {
             JSONObject().put("id", it.id).put("childId", it.childId).put("day", it.day).put("title", it.title)
                 .put("note", it.note).put("photo", photoName(it.photo))
         }))
+        root.put("activities", JSONArray(acts.map {
+            JSONObject().put("id", it.id).put("childId", it.childId).put("name", it.name).put("days", it.days)
+                .put("minuteOfDay", it.minuteOfDay).put("payType", it.payType).put("payDay", it.payDay)
+                .put("lessons", it.lessons).put("shiftOnMiss", it.shiftOnMiss).put("paidFrom", it.paidFrom)
+        }))
+        root.put("attendance", JSONArray(marks.map {
+            JSONObject().put("id", it.id).put("activityId", it.activityId).put("day", it.day)
+                .put("attended", it.attended).put("comment", it.comment)
+        }))
 
         val photos = (children.map { it.photo } + visits.map { it.photo } + moments.map { it.photo })
             .filterNotNull().map(::File).filter { it.exists() }
@@ -94,7 +107,7 @@ object Backup {
                 }
             }
         } ?: throw BadFile()
-        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size)
+        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size)
     }
 
     /** Заменяет все данные содержимым бэкапа. */
@@ -156,6 +169,17 @@ object Backup {
         val moments = arr("moments").map {
             Moment(it.getLong("id"), it.getLong("childId"), it.getLong("day"), it.str("title"), it.str("note"), photo(it))
         }
+        // Занятий нет в бэкапах до 1.0.4 — тогда списки пустые
+        val acts = arr("activities").map {
+            Activity(
+                id = it.getLong("id"), childId = it.getLong("childId"), name = it.str("name"), days = it.optInt("days"),
+                minuteOfDay = it.optInt("minuteOfDay", 17 * 60), payType = it.optInt("payType"), payDay = it.optInt("payDay", 1),
+                lessons = it.optInt("lessons", 8), shiftOnMiss = it.optBoolean("shiftOnMiss"), paidFrom = it.getLong("paidFrom"),
+            )
+        }
+        val marks = arr("attendance").map {
+            Attendance(it.getLong("id"), it.getLong("activityId"), it.getLong("day"), it.optBoolean("attended", true), it.str("comment"))
+        }
 
         val db = app.db
         // Старые будильники снимаем до замены данных
@@ -169,6 +193,8 @@ object Backup {
             db.visits().insertAll(visits)
             db.illnesses().insertAll(ills)
             db.moments().insertAll(moments)
+            db.activities().insertAll(acts)
+            db.attendance().insertAll(marks)
         }
         // Фото: старые удаляем, новые переносим
         photoDir.listFiles()?.forEach { it.delete() }
@@ -180,6 +206,6 @@ object Backup {
         }
         Reminders.rescheduleAll(ctx)
         NextVaccineWidget.refresh(ctx)
-        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size)
+        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size)
     }
 }

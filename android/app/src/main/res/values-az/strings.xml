@@ -264,4 +264,39 @@
         <item quantity="one">%d gün əvvəl</item>
         <item quantity="other">%d gün əvvəl</item>
     </plurals>
+    <!-- Əlavə məşğələlər (1.0.4) -->
+    <string name="tile_activities">Məşğələlər</string>
+    <string name="act_title">Məşğələlər · %1$s</string>
+    <string name="act_empty">Hələ məşğələ yoxdur. İngilis dili, üzgüçülük və ya istənilən başqa məşğələni əlavə edin.</string>
+    <string name="act_empty_action">Məşğələ əlavə et</string>
+    <string name="qa_activity">Məşğələ</string>
+    <string name="act_add">Yeni məşğələ</string>
+    <string name="act_edit">Məşğələ</string>
+    <string name="f_act_name">Məşğələnin adı</string>
+    <string name="f_act_days">Günlər</string>
+    <string name="f_pay_type">Ödəniş</string>
+    <string name="pay_monthly">Ayda bir dəfə</string>
+    <string name="pay_lessons">Dərs sayına görə</string>
+    <string name="f_pay_day">Ayın ödəniş günü</string>
+    <string name="f_lessons">Bir ödənişdə dərs sayı</string>
+    <string name="f_shift">Buraxılmış dərs ödənişi sürüşdürür</string>
+    <string name="f_shift_hint">İştiraka görə pul alan müəllimlər üçün: hər buraxılmış dərs ödənişi sonraya keçirir</string>
+    <string name="f_paid_from">Ödənilmiş dövrün başlanğıcı</string>
+    <string name="act_was">İştirak etdi</string>
+    <string name="act_missed">Buraxdı</string>
+    <string name="f_miss_reason">Buraxma səbəbi</string>
+    <string name="act_miss_shifts">Bu buraxılış ödənişi sonraya keçirəcək</string>
+    <string name="act_mark_paid">Ödənildi</string>
+    <string name="act_paid_confirm">Ödəniş qeyd olunsun? Növbəti ödənilmiş dövr %1$s başlayacaq.</string>
+    <string name="act_attendance">Davamiyyət</string>
+    <string name="act_att_empty">Hələ qeyd yoxdur. Hər dərsi qeyd edin: iştirak etdi və ya buraxdı.</string>
+    <string name="act_pay_overdue">Ödəniş vaxtıdır</string>
+    <string name="act_pay_today">Bu gün ödəniş</string>
+    <string name="act_no_days">Günlər seçilməyib</string>
+    <string name="act_lessons_left">Qalan dərslər: %1$d / %2$d</string>
+    <string name="act_pay_on">Ödəniş: %1$s</string>
+    <plurals name="act_shifted">
+        <item quantity="one">%d dərs sürüşdü</item>
+        <item quantity="other">%d dərs sürüşdü</item>
+    </plurals>
 </resources>

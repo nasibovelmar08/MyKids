@@ -24,6 +24,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import az.elmnas.mykids.R
+import az.elmnas.mykids.data.Activity
+import az.elmnas.mykids.data.ActivityPlan
+import az.elmnas.mykids.data.Attendance
 import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.data.Growth
 import az.elmnas.mykids.data.Illness
@@ -32,8 +35,10 @@ import az.elmnas.mykids.data.Moment
 import az.elmnas.mykids.data.Vaccination
 import az.elmnas.mykids.data.Visit
 import az.elmnas.mykids.util.Texts
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.TextStyle
 
 /** Что сейчас редактируется. null у записи — новая запись. */
 sealed interface Editor {
@@ -43,6 +48,9 @@ sealed interface Editor {
     data class VisitE(val v: Visit?) : Editor
     data class IllnessE(val i: Illness?) : Editor
     data class MomentE(val m: Moment?) : Editor
+    data class ActivityE(val a: Activity?) : Editor
+    /** Отметка занятия [activity]: [m] == null — новая, [attended] — что выбрано сразу. */
+    data class AttendanceE(val activity: Activity, val m: Attendance?, val attended: Boolean = true) : Editor
 }
 
 private fun today() = LocalDate.now().toEpochDay()
@@ -56,6 +64,8 @@ fun EditorHost(editor: Editor, child: Child?, vm: MainViewModel, close: () -> Un
         is Editor.VisitE -> child?.let { VisitForm(editor.v, it, vm, close) }
         is Editor.IllnessE -> child?.let { IllnessForm(editor.i, it, vm, close) }
         is Editor.MomentE -> child?.let { MomentForm(editor.m, it, vm, close) }
+        is Editor.ActivityE -> child?.let { ActivityForm(editor.a, it, vm, close) }
+        is Editor.AttendanceE -> AttendanceForm(editor, vm, close)
     }
 }
 
@@ -299,4 +309,132 @@ private fun MomentForm(m: Moment?, child: Child, vm: MainViewModel, close: () ->
         DateField(stringResource(R.string.f_date), day, { if (it != null) day = it })
         TextInput(stringResource(R.string.f_note), note, { note = it }, singleLine = false)
     }
+}
+
+@Composable
+private fun ActivityForm(a: Activity?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    val ctx = LocalContext.current
+    var name by remember { mutableStateOf(a?.name ?: "") }
+    var days by remember { mutableIntStateOf(a?.days ?: 0) }
+    var time by remember { mutableStateOf(LocalTime.of((a?.minuteOfDay ?: 1020) / 60, (a?.minuteOfDay ?: 1020) % 60)) }
+    var payType by remember { mutableIntStateOf(a?.payType ?: ActivityPlan.PAY_MONTHLY) }
+    var payDay by remember { mutableStateOf((a?.payDay ?: LocalDate.now().dayOfMonth).toString()) }
+    var lessons by remember { mutableStateOf((a?.lessons ?: 8).toString()) }
+    var shift by remember { mutableStateOf(a?.shiftOnMiss ?: false) }
+    var paidFrom by remember { mutableStateOf<Long?>(a?.paidFrom) }
+    val pd = payDay.trim().toIntOrNull()
+    val ls = lessons.trim().toIntOrNull()
+    // Начало периода: пока не выбрано вручную — от числа оплаты (раз в месяц) или с сегодняшнего дня
+    val start = paidFrom ?: if (payType == ActivityPlan.PAY_MONTHLY && pd != null && pd in 1..31) {
+        ActivityPlan.lastPayDate(pd, today())
+    } else today()
+    val valid = name.isNotBlank() && when (payType) {
+        ActivityPlan.PAY_MONTHLY -> pd != null && pd in 1..31
+        else -> ls != null && ls in 1..99
+    }
+    FormDialog(
+        title = stringResource(if (a == null) R.string.act_add else R.string.act_edit),
+        onDismiss = close,
+        saveEnabled = valid,
+        onSave = {
+            val base = a ?: Activity(childId = child.id, name = "", paidFrom = start)
+            vm.save(
+                base.copy(
+                    name = name.trim(), days = days, minuteOfDay = time.hour * 60 + time.minute,
+                    payType = payType, payDay = pd ?: base.payDay, lessons = ls ?: base.lessons,
+                    shiftOnMiss = shift, paidFrom = start,
+                ),
+            )
+            close()
+        },
+        onDelete = a?.let { { vm.delete(it); close() } },
+    ) {
+        TextInput(stringResource(R.string.f_act_name), name, { name = it })
+        Text(stringResource(R.string.f_act_days), style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DayOfWeek.entries.forEach { d ->
+                val bit = ActivityPlan.bit(d.value)
+                FilterChip(
+                    selected = days and bit != 0,
+                    onClick = { days = days xor bit },
+                    label = { Text(dayShort(ctx, d)) },
+                )
+            }
+        }
+        TimeField(stringResource(R.string.f_time), time, { time = it })
+        Text(stringResource(R.string.f_pay_type), style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = payType == ActivityPlan.PAY_MONTHLY,
+                onClick = { payType = ActivityPlan.PAY_MONTHLY },
+                label = { Text(stringResource(R.string.pay_monthly)) },
+            )
+            FilterChip(
+                selected = payType == ActivityPlan.PAY_LESSONS,
+                onClick = { payType = ActivityPlan.PAY_LESSONS },
+                label = { Text(stringResource(R.string.pay_lessons)) },
+            )
+        }
+        if (payType == ActivityPlan.PAY_MONTHLY) {
+            TextInput(stringResource(R.string.f_pay_day), payDay, { payDay = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
+        } else {
+            TextInput(stringResource(R.string.f_lessons), lessons, { lessons = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = shift, onCheckedChange = { shift = it })
+            Column {
+                Text(stringResource(R.string.f_shift))
+                Text(
+                    stringResource(R.string.f_shift_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        DateField(stringResource(R.string.f_paid_from), start, { if (it != null) paidFrom = it })
+    }
+}
+
+@Composable
+private fun AttendanceForm(e: Editor.AttendanceE, vm: MainViewModel, close: () -> Unit) {
+    val m = e.m
+    var day by remember { mutableLongStateOf(m?.day ?: ActivityPlan.lastLessonDay(e.activity.days, today())) }
+    var attended by remember { mutableStateOf(m?.attended ?: e.attended) }
+    var comment by remember { mutableStateOf(m?.comment ?: "") }
+    FormDialog(
+        title = e.activity.name,
+        onDismiss = close,
+        onSave = {
+            vm.save(
+                Attendance(
+                    id = m?.id ?: 0, activityId = e.activity.id, day = day, attended = attended,
+                    comment = if (attended) "" else comment.trim(),
+                ),
+            )
+            close()
+        },
+        onDelete = m?.let { { vm.delete(it); close() } },
+    ) {
+        DateField(stringResource(R.string.f_date), day, { if (it != null) day = it })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = attended, onClick = { attended = true }, label = { Text(stringResource(R.string.act_was)) })
+            FilterChip(selected = !attended, onClick = { attended = false }, label = { Text(stringResource(R.string.act_missed)) })
+        }
+        if (!attended) {
+            TextInput(stringResource(R.string.f_miss_reason), comment, { comment = it }, singleLine = false)
+            if (e.activity.shiftOnMiss) {
+                Text(
+                    stringResource(R.string.act_miss_shifts),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** «Пн», «Вт»… на языке приложения. */
+fun dayShort(ctx: android.content.Context, d: DayOfWeek): String {
+    val locale = ctx.resources.configuration.locales[0]
+    return d.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { it.titlecase(locale) }
 }

@@ -10,6 +10,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -138,9 +140,58 @@ interface MomentDao {
     suspend fun insertAll(list: List<Moment>)
 }
 
+@Dao
+interface ActivityDao {
+    @Query("SELECT * FROM activities WHERE childId = :childId ORDER BY name COLLATE NOCASE, id")
+    fun observe(childId: Long): Flow<List<Activity>>
+
+    @Query("SELECT * FROM activities ORDER BY id")
+    suspend fun all(): List<Activity>
+
+    @Query("SELECT * FROM activities WHERE id = :id")
+    suspend fun get(id: Long): Activity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(a: Activity): Long
+
+    @Delete
+    suspend fun delete(a: Activity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<Activity>)
+}
+
+@Dao
+interface AttendanceDao {
+    /** Все отметки занятий ребёнка, новые сверху. */
+    @Query(
+        "SELECT attendance.* FROM attendance JOIN activities ON attendance.activityId = activities.id " +
+            "WHERE activities.childId = :childId ORDER BY attendance.day DESC, attendance.id DESC",
+    )
+    fun observeForChild(childId: Long): Flow<List<Attendance>>
+
+    @Query("SELECT * FROM attendance ORDER BY day, id")
+    suspend fun all(): List<Attendance>
+
+    @Query("SELECT * FROM attendance WHERE activityId = :activityId AND day = :day LIMIT 1")
+    suspend fun find(activityId: Long, day: Long): Attendance?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(a: Attendance): Long
+
+    @Delete
+    suspend fun delete(a: Attendance)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<Attendance>)
+}
+
 @Database(
-    entities = [Child::class, Measurement::class, Vaccination::class, Visit::class, Illness::class, Moment::class],
-    version = 1,
+    entities = [
+        Child::class, Measurement::class, Vaccination::class, Visit::class, Illness::class, Moment::class,
+        Activity::class, Attendance::class,
+    ],
+    version = 2,
     exportSchema = true,
 )
 abstract class KidsDatabase : RoomDatabase() {
@@ -150,9 +201,34 @@ abstract class KidsDatabase : RoomDatabase() {
     abstract fun visits(): VisitDao
     abstract fun illnesses(): IllnessDao
     abstract fun moments(): MomentDao
+    abstract fun activities(): ActivityDao
+    abstract fun attendance(): AttendanceDao
 
     companion object {
+        /** 1.0.4: доп. занятия и посещения — новые таблицы, старые данные не трогаются. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `activities` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`childId` INTEGER NOT NULL, `name` TEXT NOT NULL, `days` INTEGER NOT NULL, " +
+                        "`minuteOfDay` INTEGER NOT NULL, `payType` INTEGER NOT NULL, `payDay` INTEGER NOT NULL, " +
+                        "`lessons` INTEGER NOT NULL, `shiftOnMiss` INTEGER NOT NULL, `paidFrom` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`childId`) REFERENCES `children`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_activities_childId` ON `activities` (`childId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `attendance` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`activityId` INTEGER NOT NULL, `day` INTEGER NOT NULL, `attended` INTEGER NOT NULL, " +
+                        "`comment` TEXT NOT NULL, " +
+                        "FOREIGN KEY(`activityId`) REFERENCES `activities`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_activityId` ON `attendance` (`activityId`)")
+            }
+        }
+
         fun create(ctx: Context): KidsDatabase =
-            Room.databaseBuilder(ctx, KidsDatabase::class.java, "mykids.db").build()
+            Room.databaseBuilder(ctx, KidsDatabase::class.java, "mykids.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

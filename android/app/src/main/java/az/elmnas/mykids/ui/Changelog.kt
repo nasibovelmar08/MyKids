@@ -42,18 +42,24 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            3, "1.0.3", "13.12.2026",
+            4, "1.0.4", "20.12.2026",
             ru = listOf(
-                "Верхняя панель как в MyWallet: до трёх значков, меню «⋮» появляется, только если кнопок больше трёх",
-                "В настройках новый раздел «Верхняя панель»: выберите, какие кнопки показывать (врачи, болезни, PDF, бэкап, настройки)",
+                "Дополнительные занятия у каждого ребёнка: название, дни и время, оплата раз в месяц (число оплаты) или за количество уроков",
+                "Посещения: у каждого занятия отметка «Был» или «Пропустил», при пропуске можно написать причину",
+                "Сдвиг оплаты: отметка «Пропуск сдвигает оплату» для педагогов, которые берут за посещение, дата оплаты переносится сама",
+                "Кнопка «Оплачено» начинает новый оплаченный период; занятия входят в бэкап",
             ),
             az = listOf(
-                "Yuxarı panel MyWallet-dəki kimidir: üç nişana qədər, «⋮» menyusu yalnız düymələr üçdən çox olanda görünür",
-                "Ayarlarda yeni «Yuxarı panel» bölməsi: hansı düymələrin görünəcəyini seçin (həkimlər, xəstəliklər, PDF, ehtiyat nüsxə, ayarlar)",
+                "Hər uşaq üçün əlavə məşğələlər: adı, günləri və saatı, ödəniş ayda bir dəfə (ödəniş günü) və ya dərs sayına görə",
+                "Davamiyyət: hər məşğələ üçün «İştirak etdi» və ya «Buraxdı» qeydi, buraxanda səbəbini yazmaq olar",
+                "Ödənişin sürüşməsi: iştiraka görə pul alan müəllimlər üçün «Buraxılmış dərs ödənişi sürüşdürür» qeydi, ödəniş tarixi özü keçir",
+                "«Ödənildi» düyməsi yeni ödənilmiş dövrü başladır; məşğələlər ehtiyat nüsxəyə daxildir",
             ),
             en = listOf(
-                "Top bar like in MyWallet: up to three icons, the ⋮ menu appears only when there are more than three buttons",
-                "New Top bar section in Settings: choose which buttons to show (doctors, illnesses, PDF, backup, settings)",
+                "Extra classes for each child: name, days and time, payment once a month (payment day) or per number of lessons",
+                "Attendance: mark each lesson as Attended or Missed, with a reason for a missed one",
+                "Payment shift: the option A missed lesson moves the payment, for teachers who charge per visit; the payment date moves by itself",
+                "The Paid button starts a new paid period; classes are included in backups",
             ),
         ),
     )

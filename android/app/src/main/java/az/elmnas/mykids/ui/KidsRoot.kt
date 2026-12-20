@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.AlertDialog
@@ -58,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,7 +89,7 @@ enum class Tab(val title: Int, val icon: ImageVector) {
 }
 
 /** Экраны поверх вкладок. */
-enum class Page { VISITS, ILLNESSES, SETTINGS, BACKUP }
+enum class Page { VISITS, ILLNESSES, SETTINGS, BACKUP, ACTIVITIES, ACTIVITY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,6 +99,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
     val child by vm.child.collectAsStateWithLifecycle()
     val settings by vm.settings.flow.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    var activityId by rememberSaveable { mutableLongStateOf(0L) }
     var editor by remember { mutableStateOf<Editor?>(null) }
     var quickAdd by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -119,7 +122,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
     }
 
     // «Назад»: экран поверх → вкладки; любая вкладка, кроме первой, → Главная, а не выход
-    BackHandler(enabled = page != null) { page = null }
+    BackHandler(enabled = page != null) { page = if (page == Page.ACTIVITY) Page.ACTIVITIES else null }
     BackHandler(enabled = page == null && pager.currentPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
 
     val current = child
@@ -160,6 +163,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                                     when (id) {
                                         TopButtons.VISITS -> page = Page.VISITS
                                         TopButtons.ILLNESSES -> page = Page.ILLNESSES
+                                        TopButtons.ACTIVITIES -> page = Page.ACTIVITIES
                                         TopButtons.PDF -> scope.launch { openReport(ctx, current) }
                                         TopButtons.BACKUP -> page = Page.BACKUP
                                         else -> page = Page.SETTINGS
@@ -215,6 +219,8 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                         when (p) {
                             Page.VISITS -> VisitsScreen(vm, current, { page = null }) { editor = it }
                             Page.ILLNESSES -> IllnessesScreen(vm, current, { page = null }) { editor = it }
+                            Page.ACTIVITIES -> ActivitiesScreen(vm, current, { page = null }, { activityId = it.id; page = Page.ACTIVITY }) { editor = it }
+                            Page.ACTIVITY -> ActivityScreen(vm, activityId, { page = Page.ACTIVITIES }) { editor = it }
                             Page.SETTINGS, Page.BACKUP ->
                                 SettingsScreen(list, { page = null }, { editor = it }, ::snack, if (p == Page.BACKUP) "backup" else "")
                             null -> HorizontalPager(
@@ -250,6 +256,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                         Triple(R.string.qa_vaccine, Icons.Filled.Vaccines, Editor.VaccineE(null)),
                         Triple(R.string.qa_visit, Icons.Filled.LocalHospital, Editor.VisitE(null)),
                         Triple(R.string.qa_illness, Icons.Filled.Healing, Editor.IllnessE(null)),
+                        Triple(R.string.qa_activity, Icons.Filled.School, Editor.ActivityE(null)),
                         Triple(R.string.qa_moment, Icons.Filled.PhotoLibrary, Editor.MomentE(null)),
                     ).forEach { (res, icon, e) ->
                         androidx.compose.material3.ListItem(
@@ -288,6 +295,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
 fun topIcon(id: String): ImageVector = when (id) {
     TopButtons.VISITS -> Icons.Filled.LocalHospital
     TopButtons.ILLNESSES -> Icons.Filled.Healing
+    TopButtons.ACTIVITIES -> Icons.Filled.School
     TopButtons.PDF -> Icons.Filled.PictureAsPdf
     TopButtons.BACKUP -> Icons.Filled.Backup
     else -> Icons.Filled.Settings
@@ -298,6 +306,7 @@ fun topLabel(id: String): String = stringResource(
     when (id) {
         TopButtons.VISITS -> R.string.tile_doctors
         TopButtons.ILLNESSES -> R.string.tile_illness
+        TopButtons.ACTIVITIES -> R.string.tile_activities
         TopButtons.PDF -> R.string.pdf_button
         TopButtons.BACKUP -> R.string.set_backup
         else -> R.string.settings

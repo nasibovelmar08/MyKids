@@ -276,4 +276,41 @@
         <item quantity="many">%d дней назад</item>
         <item quantity="other">%d дня назад</item>
     </plurals>
+    <!-- Доп. занятия (1.0.4) -->
+    <string name="tile_activities">Занятия</string>
+    <string name="act_title">Занятия · %1$s</string>
+    <string name="act_empty">Пока нет занятий. Добавьте английский, плавание или любое другое занятие.</string>
+    <string name="act_empty_action">Добавить занятие</string>
+    <string name="qa_activity">Занятие</string>
+    <string name="act_add">Новое занятие</string>
+    <string name="act_edit">Занятие</string>
+    <string name="f_act_name">Название занятия</string>
+    <string name="f_act_days">Дни</string>
+    <string name="f_pay_type">Оплата</string>
+    <string name="pay_monthly">Раз в месяц</string>
+    <string name="pay_lessons">За количество уроков</string>
+    <string name="f_pay_day">Число оплаты</string>
+    <string name="f_lessons">Уроков в одной оплате</string>
+    <string name="f_shift">Пропуск сдвигает оплату</string>
+    <string name="f_shift_hint">Для педагогов, которые берут за посещение: каждый пропущенный урок переносит оплату дальше</string>
+    <string name="f_paid_from">Начало оплаченного периода</string>
+    <string name="act_was">Был</string>
+    <string name="act_missed">Пропустил</string>
+    <string name="f_miss_reason">Причина пропуска</string>
+    <string name="act_miss_shifts">Этот пропуск перенесёт оплату дальше</string>
+    <string name="act_mark_paid">Оплачено</string>
+    <string name="act_paid_confirm">Отметить оплату? Следующий оплаченный период начнётся %1$s.</string>
+    <string name="act_attendance">Посещения</string>
+    <string name="act_att_empty">Отметок пока нет. Отмечайте каждое занятие: был или пропустил.</string>
+    <string name="act_pay_overdue">Пора оплатить</string>
+    <string name="act_pay_today">Оплата сегодня</string>
+    <string name="act_no_days">Дни не выбраны</string>
+    <string name="act_lessons_left">Осталось уроков: %1$d из %2$d</string>
+    <string name="act_pay_on">Оплата: %1$s</string>
+    <plurals name="act_shifted">
+        <item quantity="one">сдвинута на %d урок</item>
+        <item quantity="few">сдвинута на %d урока</item>
+        <item quantity="many">сдвинута на %d уроков</item>
+        <item quantity="other">сдвинута на %d урока</item>
+    </plurals>
 </resources>

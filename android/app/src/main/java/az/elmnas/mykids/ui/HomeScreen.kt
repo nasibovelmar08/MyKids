@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import az.elmnas.mykids.R
 import az.elmnas.mykids.data.Child
+import az.elmnas.mykids.data.Panels
 import az.elmnas.mykids.data.VaccineStatus
 import az.elmnas.mykids.util.Texts
 import java.time.LocalDate
@@ -60,6 +61,7 @@ fun HomeScreen(
     val visits by vm.visits.collectAsStateWithLifecycle()
     val illnesses by vm.illnesses.collectAsStateWithLifecycle()
     val moments by vm.moments.collectAsStateWithLifecycle()
+    val settings by vm.settings.flow.collectAsStateWithLifecycle()
     val today = LocalDate.now().toEpochDay()
     val menu = LocalItemMenu.current
 
@@ -96,63 +98,72 @@ fun HomeScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.tile_growth), Modifier.weight(1f)) { onTab(Tab.GROWTH) }
-            Tile(Icons.Filled.Vaccines, stringResource(R.string.tab_vaccines), Modifier.weight(1f)) { onTab(Tab.VACCINES) }
-            Tile(Icons.Filled.LocalHospital, stringResource(R.string.tile_doctors), Modifier.weight(1f)) { onPage(Page.VISITS) }
-            Tile(Icons.Filled.Healing, stringResource(R.string.tile_illness), Modifier.weight(1f)) { onPage(Page.ILLNESSES) }
-            Tile(Icons.Filled.School, stringResource(R.string.tile_activities), Modifier.weight(1f)) { onPage(Page.ACTIVITIES) }
-        }
+        // Блоки главной — порядок и видимость из настроек (как в MyWallet)
+        Panels.blocks(settings.homeBlocks).filter { it.second }.forEach { (block, _) ->
+            when (block) {
+                Panels.B_TILES -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Tile(Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.tile_growth), Modifier.weight(1f)) { onTab(Tab.GROWTH) }
+                        Tile(Icons.Filled.Vaccines, stringResource(R.string.tab_vaccines), Modifier.weight(1f)) { onTab(Tab.VACCINES) }
+                        Tile(Icons.Filled.LocalHospital, stringResource(R.string.tile_doctors), Modifier.weight(1f)) { onPage(Page.VISITS) }
+                        Tile(Icons.Filled.Healing, stringResource(R.string.tile_illness), Modifier.weight(1f)) { onPage(Page.ILLNESSES) }
+                        Tile(Icons.Filled.School, stringResource(R.string.tile_activities), Modifier.weight(1f)) { onPage(Page.ACTIVITIES) }
+                    }
+                }
+                Panels.B_NEXT_VACCINE -> {
+                    if (next != null) {
+                        val state = VaccineStatus.of(next, today)
+                        ItemCard(
+                            title = Texts.vaccineFull(ctx, next),
+                            subtitle = stringResource(R.string.home_next_vaccine) + " · " + Texts.date(ctx, next.plannedDay!!),
+                            trailing = { VaccineStatePill(state) },
+                            onClick = { onEdit(Editor.VaccineE(next)) },
+                        )
+                    }
+                }
+                Panels.B_RECENT -> {
+                    SectionTitle(stringResource(R.string.home_recent))
+                    val recent = buildList {
+                        visits.forEach { v ->
+                            val who = listOf(v.specialty, v.doctor).filter { it.isNotBlank() }.joinToString(", ").ifBlank { ctx.getString(R.string.visit_default) }
+                            add(Recent(dayOf(v.time), who, Texts.dateTime(ctx, v.time), 0, Editor.VisitE(v)))
+                        }
+                        illnesses.forEach { i ->
+                            val t = i.maxTemp?.let { ", " + Texts.number(ctx, it) + "°" } ?: ""
+                            add(Recent(i.startDay, i.name + t, Texts.date(ctx, i.startDay), 1, Editor.IllnessE(i)))
+                        }
+                        moments.forEach { m ->
+                            add(Recent(m.day, m.title.ifBlank { ctx.getString(R.string.tab_moments) }, Texts.date(ctx, m.day), 2, Editor.MomentE(m)))
+                        }
+                        measurements.forEach { m ->
+                            val parts = listOfNotNull(
+                                m.heightCm?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_cm) },
+                                m.weightKg?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) },
+                            )
+                            add(Recent(m.day, parts.joinToString(" · "), Texts.date(ctx, m.day), 3, Editor.MeasurementE(m)))
+                        }
+                        vaccines.filter { it.doneDay != null }.forEach { v ->
+                            add(Recent(v.doneDay!!, Texts.vaccineFull(ctx, v), Texts.date(ctx, v.doneDay), 4, Editor.VaccineE(v)))
+                        }
+                    }.filter { it.day <= today }.sortedByDescending { it.day }.take(6)
 
-        if (next != null) {
-            val state = VaccineStatus.of(next, today)
-            ItemCard(
-                title = Texts.vaccineFull(ctx, next),
-                subtitle = stringResource(R.string.home_next_vaccine) + " · " + Texts.date(ctx, next.plannedDay!!),
-                trailing = { VaccineStatePill(state) },
-                onClick = { onEdit(Editor.VaccineE(next)) },
-            )
-        }
-
-        SectionTitle(stringResource(R.string.home_recent))
-        val recent = buildList {
-            visits.forEach { v ->
-                val who = listOf(v.specialty, v.doctor).filter { it.isNotBlank() }.joinToString(", ").ifBlank { ctx.getString(R.string.visit_default) }
-                add(Recent(dayOf(v.time), who, Texts.dateTime(ctx, v.time), 0, Editor.VisitE(v)))
+                    if (recent.isEmpty()) EmptyHint(stringResource(R.string.home_empty), Icons.Filled.ChildCare)
+                    recent.forEach { r ->
+                        val (label, color) = when (r.kind) {
+                            0 -> stringResource(R.string.kind_visit) to MaterialTheme.colorScheme.primary
+                            1 -> stringResource(R.string.kind_illness) to StatusColors.overdue()
+                            2 -> stringResource(R.string.kind_moment) to StatusColors.done()
+                            3 -> stringResource(R.string.kind_growth) to MaterialTheme.colorScheme.primary
+                            else -> stringResource(R.string.kind_vaccine) to StatusColors.done()
+                        }
+                        ItemCard(
+                            r.title, r.sub, trailing = { Text(label, color = color, style = MaterialTheme.typography.labelMedium) },
+                            onLongClick = { menu(ItemMenu(r.editor, r.title, r.sub)) },
+                            onClick = { onEdit(r.editor) },
+                        )
+                    }
+                }
             }
-            illnesses.forEach { i ->
-                val t = i.maxTemp?.let { ", " + Texts.number(ctx, it) + "°" } ?: ""
-                add(Recent(i.startDay, i.name + t, Texts.date(ctx, i.startDay), 1, Editor.IllnessE(i)))
-            }
-            moments.forEach { m ->
-                add(Recent(m.day, m.title.ifBlank { ctx.getString(R.string.tab_moments) }, Texts.date(ctx, m.day), 2, Editor.MomentE(m)))
-            }
-            measurements.forEach { m ->
-                val parts = listOfNotNull(
-                    m.heightCm?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_cm) },
-                    m.weightKg?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) },
-                )
-                add(Recent(m.day, parts.joinToString(" · "), Texts.date(ctx, m.day), 3, Editor.MeasurementE(m)))
-            }
-            vaccines.filter { it.doneDay != null }.forEach { v ->
-                add(Recent(v.doneDay!!, Texts.vaccineFull(ctx, v), Texts.date(ctx, v.doneDay), 4, Editor.VaccineE(v)))
-            }
-        }.filter { it.day <= today }.sortedByDescending { it.day }.take(6)
-
-        if (recent.isEmpty()) EmptyHint(stringResource(R.string.home_empty), Icons.Filled.ChildCare)
-        recent.forEach { r ->
-            val (label, color) = when (r.kind) {
-                0 -> stringResource(R.string.kind_visit) to MaterialTheme.colorScheme.primary
-                1 -> stringResource(R.string.kind_illness) to StatusColors.overdue()
-                2 -> stringResource(R.string.kind_moment) to StatusColors.done()
-                3 -> stringResource(R.string.kind_growth) to MaterialTheme.colorScheme.primary
-                else -> stringResource(R.string.kind_vaccine) to StatusColors.done()
-            }
-            ItemCard(
-                r.title, r.sub, trailing = { Text(label, color = color, style = MaterialTheme.typography.labelMedium) },
-                onLongClick = { menu(ItemMenu(r.editor, r.title, r.sub)) },
-                onClick = { onEdit(r.editor) },
-            )
         }
         Spacer(Modifier.size(88.dp))
     }

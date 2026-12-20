@@ -240,7 +240,7 @@
     <string name="growth_empty_action">Add measurement</string>
     <string name="mom_empty_action">Add moment</string>
     <string name="set_top_bar">Top bar</string>
-    <string name="set_top_bar_hint">Up to 3 buttons are shown as icons. The rest, and Settings if turned off, go to the ⋮ menu.</string>
+    <string name="set_top_bar_hint">Settings is always the rightmost icon. Up to 2 more buttons are shown as icons before it, the rest go to the ⋮ menu.</string>
     <plurals name="years">
         <item quantity="one">%d year</item>
         <item quantity="other">%d years</item>
@@ -310,4 +310,17 @@
     <string name="backup_share">Send backup</string>
     <string name="backup_share_hint">To WhatsApp, Telegram or email, to restore on another phone</string>
     <string name="backup_restore_failed">Could not restore the backup: %1$s</string>
+    <string name="set_look">Home screen and menu</string>
+    <string name="set_look_summary">Home blocks: %1$d · tabs: %2$d · top buttons</string>
+    <string name="look_blocks">Home screen blocks</string>
+    <string name="look_blocks_hint">Turn blocks under the child card on or off and put them in order.</string>
+    <string name="look_block_tiles">Section buttons</string>
+    <string name="look_bottom_bar">Bottom bar</string>
+    <string name="look_bottom_bar_hint">Home always stays first. At least 2 tabs; turned-off tabs open from the ⋮ menu.</string>
+    <string name="look_reset">Reset to standard</string>
+    <string name="look_reset_hint">Home blocks, bottom bar and top buttons as they were</string>
+    <string name="look_reset_q">Return home blocks, the bottom bar and the top buttons to standard?</string>
+    <string name="look_pinned">Pinned</string>
+    <string name="look_move_up">Move up</string>
+    <string name="look_move_down">Move down</string>
 </resources>

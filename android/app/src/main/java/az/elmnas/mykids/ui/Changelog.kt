@@ -42,24 +42,24 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            6, "1.0.6", "20.12.2026",
+            7, "1.0.7", "20.12.2026",
             ru = listOf(
-                "Бэкап: новая кнопка «Отправить бэкап» — файл сразу уходит в WhatsApp, Telegram или почту, как в MyWallet",
-                "Полученный бэкап можно открыть прямо из WhatsApp или Telegram: «Открыть в MyKids» или «Поделиться → MyKids»",
-                "Восстановление на другом телефоне стало надёжнее, а при ошибке видна её причина",
-                "Занятия: своё время начала и конца для каждого дня, сумма оплаты и бесплатные занятия (из 1.0.5)",
+                "В настройках раздел «Главный экран и меню», как в MyWallet: блоки главной, нижняя панель и кнопки вверху — включить, выключить и расставить по порядку",
+                "Выключенные вкладки нижней панели открываются из меню ⋮",
+                "Кнопка «Настройки» закреплена: всегда самая правая в верхней панели",
+                "Бэкап можно сразу отправить в WhatsApp или Telegram и открыть на другом телефоне (из 1.0.6)",
             ),
             az = listOf(
-                "Ehtiyat nüsxə: yeni «Ehtiyat nüsxəni göndər» düyməsi — fayl dərhal WhatsApp, Telegram və ya poçta gedir, MyWallet-dəki kimi",
-                "Alınmış ehtiyat nüsxəni birbaşa WhatsApp və ya Telegram-dan açmaq olar: «MyKids-də aç» və ya «Paylaş → MyKids»",
-                "Başqa telefonda bərpa daha etibarlıdır, xəta olanda onun səbəbi görünür",
-                "Məşğələlər: hər gün üçün ayrıca başlanğıc və bitmə vaxtı, ödəniş məbləği və pulsuz məşğələlər (1.0.5-dən)",
+                "Ayarlarda «Əsas ekran və menyu» bölməsi, MyWallet-dəki kimi: əsas ekranın blokları, aşağı panel və yuxarı düymələr — yandırmaq, söndürmək və sıraya düzmək",
+                "Aşağı paneldə söndürülmüş bölmələr ⋮ menyusundan açılır",
+                "«Ayarlar» düyməsi bərkidilib: yuxarı paneldə həmişə ən sağdadır",
+                "Ehtiyat nüsxəni dərhal WhatsApp və ya Telegram-a göndərib başqa telefonda açmaq olar (1.0.6-dan)",
             ),
             en = listOf(
-                "Backup: new Send backup button sends the file straight to WhatsApp, Telegram or email, like in MyWallet",
-                "A received backup opens right from WhatsApp or Telegram: Open with MyKids or Share to MyKids",
-                "Restoring on another phone is more reliable, and an error now shows its reason",
-                "Classes: own start and end time for each day, payment amount and free classes (from 1.0.5)",
+                "New Home screen and menu section in Settings, like in MyWallet: home blocks, bottom bar and top buttons can be turned on, off and reordered",
+                "Tabs turned off in the bottom bar open from the ⋮ menu",
+                "The Settings button is pinned: always the rightmost in the top bar",
+                "A backup can be sent straight to WhatsApp or Telegram and opened on another phone (from 1.0.6)",
             ),
         ),
     )

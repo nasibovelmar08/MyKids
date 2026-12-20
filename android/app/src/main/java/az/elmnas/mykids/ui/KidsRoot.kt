@@ -77,19 +77,28 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import az.elmnas.mykids.R
+import az.elmnas.mykids.data.Panels
 import az.elmnas.mykids.data.TopButtons
 import kotlinx.coroutines.launch
 
 /** Вкладки нижней панели — страницы одного пролистываемого экрана (как в MyWallet). */
-enum class Tab(val title: Int, val icon: ImageVector) {
-    HOME(R.string.tab_home, Icons.Filled.Home),
-    GROWTH(R.string.tab_growth, Icons.AutoMirrored.Filled.ShowChart),
-    VACCINES(R.string.tab_vaccines, Icons.Filled.Vaccines),
-    MOMENTS(R.string.tab_moments, Icons.Filled.PhotoLibrary),
+enum class Tab(val id: String, val title: Int, val icon: ImageVector) {
+    HOME(Panels.HOME, R.string.tab_home, Icons.Filled.Home),
+    GROWTH(Panels.GROWTH, R.string.tab_growth, Icons.AutoMirrored.Filled.ShowChart),
+    VACCINES(Panels.VACCINES, R.string.tab_vaccines, Icons.Filled.Vaccines),
+    MOMENTS(Panels.MOMENTS, R.string.tab_moments, Icons.Filled.PhotoLibrary);
+
+    companion object {
+        fun of(id: String): Tab = entries.firstOrNull { it.id == id } ?: HOME
+    }
 }
 
 /** Экраны поверх вкладок. */
-enum class Page { VISITS, ILLNESSES, SETTINGS, BACKUP, ACTIVITIES, ACTIVITY }
+enum class Page {
+    VISITS, ILLNESSES, SETTINGS, BACKUP, ACTIVITIES, ACTIVITY,
+    /** Вкладки, убранные из нижней панели, открываются отдельным экраном. */
+    GROWTH, VACCINES, MOMENTS,
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,10 +117,25 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
     val app = ctx.applicationContext as az.elmnas.mykids.KidsApp
     val incoming by app.incomingBackup.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState { Tab.entries.size }
+    // Нижняя панель — из настроек (как в MyWallet): главная первая, выключенные вкладки — в «⋮»
+    val tabs = Panels.visibleTabs(settings.tabs).map { Tab.of(it) }
+    val hiddenTabs = Tab.entries.filter { it != Tab.HOME && it !in tabs }
+    val pager = rememberPagerState { tabs.size }
 
     fun snack(text: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(text) } }
-    fun go(t: Tab) { page = null; scope.launch { pager.animateScrollToPage(t.ordinal) } }
+    fun go(t: Tab) {
+        val i = tabs.indexOf(t)
+        if (i >= 0) {
+            page = null
+            scope.launch { pager.animateScrollToPage(i) }
+        } else {
+            page = when (t) {
+                Tab.GROWTH -> Page.GROWTH
+                Tab.VACCINES -> Page.VACCINES
+                else -> Page.MOMENTS
+            }
+        }
+    }
 
     val list = children ?: return // ещё загружается
 
@@ -128,7 +152,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
     BackHandler(enabled = page == null && pager.currentPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
 
     val current = child
-    val tab = Tab.entries[pager.currentPage]
+    val tab = tabs.getOrElse(pager.currentPage) { Tab.HOME }
 
     CompositionLocalProvider(LocalItemMenu provides { itemMenu = it }) {
         if (list.isEmpty() || current == null) {
@@ -171,18 +195,25 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                                         else -> page = Page.SETTINGS
                                     }
                                 }
-                                layout.icons.forEach { id ->
+                                layout.icons.filter { it != TopButtons.SETTINGS }.forEach { id ->
                                     IconButton(onClick = { run(id) }) { Icon(topIcon(id), topLabel(id)) }
                                 }
-                                if (layout.menu.isNotEmpty()) {
+                                if (layout.menu.isNotEmpty() || hiddenTabs.isNotEmpty()) {
                                     Box {
                                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                            hiddenTabs.forEach { t ->
+                                                MenuItem(t.icon, stringResource(t.title)) { menuOpen = false; go(t) }
+                                            }
                                             layout.menu.forEach { id ->
                                                 MenuItem(topIcon(id), topLabel(id)) { menuOpen = false; run(id) }
                                             }
                                         }
                                     }
+                                }
+                                // «Настройки» всегда самые правые
+                                IconButton(onClick = { run(TopButtons.SETTINGS) }) {
+                                    Icon(topIcon(TopButtons.SETTINGS), topLabel(TopButtons.SETTINGS))
                                 }
                             },
                         )
@@ -191,7 +222,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                 bottomBar = {
                     if (page == null) {
                         NavigationBar {
-                            Tab.entries.forEach { t ->
+                            tabs.forEach { t ->
                                 NavigationBarItem(
                                     selected = tab == t,
                                     onClick = { go(t) },
@@ -223,6 +254,15 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                             Page.ILLNESSES -> IllnessesScreen(vm, current, { page = null }) { editor = it }
                             Page.ACTIVITIES -> ActivitiesScreen(vm, current, { page = null }, { activityId = it.id; page = Page.ACTIVITY }) { editor = it }
                             Page.ACTIVITY -> ActivityScreen(vm, activityId, { page = Page.ACTIVITIES }) { editor = it }
+                            Page.GROWTH -> TabOverlay(Tab.GROWTH, { page = null }, { editor = Editor.MeasurementE(null) }) {
+                                GrowthScreen(vm, current) { editor = it }
+                            }
+                            Page.VACCINES -> TabOverlay(Tab.VACCINES, { page = null }, { editor = Editor.VaccineE(null) }) {
+                                VaccinesScreen(vm, current) { editor = it }
+                            }
+                            Page.MOMENTS -> TabOverlay(Tab.MOMENTS, { page = null }, { editor = Editor.MomentE(null) }) {
+                                MomentsScreen(vm, current) { editor = it }
+                            }
                             Page.SETTINGS, Page.BACKUP ->
                                 SettingsScreen(list, { page = null }, { editor = it }, ::snack, if (p == Page.BACKUP) "backup" else "")
                             null -> HorizontalPager(
@@ -233,7 +273,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                                 // Перелистывается уже с пятой части экрана или быстрым смахиванием
                                 flingBehavior = PagerDefaults.flingBehavior(state = pager, snapPositionalThreshold = 0.2f),
                             ) { i ->
-                                when (Tab.entries[i]) {
+                                when (tabs.getOrElse(i) { Tab.HOME }) {
                                     Tab.HOME -> HomeScreen(vm, list, current, { editor = it }, ::go) { page = it }
                                     Tab.GROWTH -> GrowthScreen(vm, current) { editor = it }
                                     Tab.VACCINES -> VaccinesScreen(vm, current) { editor = it }
@@ -356,5 +396,13 @@ private fun Welcome(onAdd: () -> Unit, onRestore: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text(stringResource(R.string.child_add)) }
         TextButton(onClick = onRestore) { Text(stringResource(R.string.welcome_restore)) }
+    }
+}
+
+/** Вкладка, убранная из нижней панели: тот же экран, но поверх, со стрелкой «назад» и кнопкой «+». */
+@Composable
+private fun TabOverlay(t: Tab, onBack: () -> Unit, onAdd: () -> Unit, content: @Composable () -> Unit) {
+    OverlayScreen(stringResource(t.title), onBack, floating = { AddFab(onAdd) }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad)) { content() }
     }
 }

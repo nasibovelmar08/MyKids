@@ -239,7 +239,7 @@
     <string name="growth_empty_action">Ölçü əlavə et</string>
     <string name="mom_empty_action">An əlavə et</string>
     <string name="set_top_bar">Yuxarı panel</string>
-    <string name="set_top_bar_hint">Nişan kimi 3 düyməyə qədər görünür. Qalanları, həmçinin söndürülsə «Ayarlar», ⋮ menyusundadır.</string>
+    <string name="set_top_bar_hint">«Ayarlar» həmişə ən sağdakı nişandır. Ondan əvvəl daha 2 düyməyə qədər nişan kimi görünür, qalanları ⋮ menyusundadır.</string>
     <plurals name="years">
         <item quantity="one">%d il</item>
         <item quantity="other">%d il</item>
@@ -309,4 +309,17 @@
     <string name="backup_share">Ehtiyat nüsxəni göndər</string>
     <string name="backup_share_hint">WhatsApp, Telegram və ya poçta, başqa telefonda bərpa etmək üçün</string>
     <string name="backup_restore_failed">Ehtiyat nüsxəni bərpa etmək alınmadı: %1$s</string>
+    <string name="set_look">Əsas ekran və menyu</string>
+    <string name="set_look_summary">Əsas ekranda bloklar: %1$d · bölmələr: %2$d · yuxarı düymələr</string>
+    <string name="look_blocks">Əsas ekranın blokları</string>
+    <string name="look_blocks_hint">Uşaq kartının altındakı lazımi blokları yandırın və sıraya düzün.</string>
+    <string name="look_block_tiles">Bölmə düymələri</string>
+    <string name="look_bottom_bar">Aşağı panel</string>
+    <string name="look_bottom_bar_hint">Əsas həmişə birincidir. Ən azı 2 bölmə; söndürülənlər ⋮ menyusundan açılır.</string>
+    <string name="look_reset">Standarta qaytar</string>
+    <string name="look_reset_hint">Əsas ekranın blokları, aşağı panel və yuxarı düymələr standart</string>
+    <string name="look_reset_q">Əsas ekranın blokları, aşağı panel və yuxarı düymələr standarta qaytarılsın?</string>
+    <string name="look_pinned">Bərkidilib</string>
+    <string name="look_move_up">Yuxarı</string>
+    <string name="look_move_down">Aşağı</string>
 </resources>

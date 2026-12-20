@@ -19,9 +19,57 @@ data class AppSettings(
     val seenRelease: Int = 0,
     /** Кнопки верхней панели (как в MyWallet): «-» перед id — выключена. */
     val topButtons: String = TopButtons.DEFAULT,
+    /** Вкладки нижней панели (как в MyWallet): порядок и «-» — выключена. */
+    val tabs: String = Panels.TABS_DEFAULT,
+    /** Блоки главной под карточкой ребёнка. */
+    val homeBlocks: String = Panels.BLOCKS_DEFAULT,
 )
 
-/** Кнопки верхней панели: до [MAX_ICONS] значков, остальные и «Настройки» (если выключены) — в меню «⋮». */
+/** Список «включено/выключено + порядок» в одной строке: «a,b,-c». */
+object Toggles {
+    fun parse(s: String, all: List<String>): List<Pair<String, Boolean>> {
+        val list = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            .map { if (it.startsWith("-")) it.drop(1) to false else it to true }
+            .filter { it.first in all }.distinctBy { it.first }.toMutableList()
+        all.forEach { id -> if (list.none { it.first == id }) list += id to false }
+        return list
+    }
+
+    fun format(list: List<Pair<String, Boolean>>): String =
+        list.joinToString(",") { (id, on) -> if (on) id else "-$id" }
+}
+
+/** Нижняя панель и блоки главной (как «Главный экран и меню» в MyWallet). */
+object Panels {
+    const val HOME = "home"
+    const val GROWTH = "growth"
+    const val VACCINES = "vaccines"
+    const val MOMENTS = "moments"
+    val ALL_TABS = listOf(HOME, GROWTH, VACCINES, MOMENTS)
+    const val TABS_DEFAULT = "home,growth,vaccines,moments"
+    const val MIN_TABS = 2
+
+    const val B_TILES = "tiles"
+    const val B_NEXT_VACCINE = "next_vaccine"
+    const val B_RECENT = "recent"
+    val ALL_BLOCKS = listOf(B_TILES, B_NEXT_VACCINE, B_RECENT)
+    const val BLOCKS_DEFAULT = "tiles,next_vaccine,recent"
+
+    /** Вкладки с поправками: главная первой и включена, включённых не меньше двух. */
+    fun tabs(s: String): List<Pair<String, Boolean>> {
+        val list = Toggles.parse(s, ALL_TABS).filter { it.first != HOME }.toMutableList()
+        list.add(0, HOME to true)
+        var on = list.count { it.second }
+        for (i in list.indices) if (on < MIN_TABS && !list[i].second) { list[i] = list[i].first to true; on++ }
+        return list
+    }
+
+    fun visibleTabs(s: String): List<String> = tabs(s).filter { it.second }.map { it.first }
+
+    fun blocks(s: String): List<Pair<String, Boolean>> = Toggles.parse(s, ALL_BLOCKS)
+}
+
+/** Кнопки верхней панели: до [MAX_ICONS] значков, «Настройки» закреплены справа, остальные — в меню «⋮». */
 object TopButtons {
     const val VISITS = "visits"
     const val ILLNESSES = "illnesses"
@@ -33,24 +81,20 @@ object TopButtons {
     const val MAX_ICONS = 3
     private val ALL = listOf(VISITS, ILLNESSES, ACTIVITIES, PDF, BACKUP, SETTINGS)
 
-    /** Все кнопки по порядку с признаком «включена». */
-    fun parse(s: String): List<Pair<String, Boolean>> {
-        val list = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-            .map { if (it.startsWith("-")) it.drop(1) to false else it to true }
-            .filter { it.first in ALL }.distinctBy { it.first }.toMutableList()
-        ALL.forEach { id -> if (list.none { it.first == id }) list += id to false }
-        return list
-    }
+    /** Все кнопки по порядку с признаком «включена»; «Настройки» всегда последние и включены. */
+    fun parse(s: String): List<Pair<String, Boolean>> =
+        Toggles.parse(s, ALL).filter { it.first != SETTINGS } + (SETTINGS to true)
 
     fun format(list: List<Pair<String, Boolean>>): String =
         list.joinToString(",") { (id, on) -> if (on) id else "-$id" }
 
     data class Layout(val icons: List<String>, val menu: List<String>)
 
+    /** «Настройки» — всегда самый правый значок; перед ними до [MAX_ICONS] − 1 кнопок, остальные — в «⋮». */
     fun layout(s: String): Layout {
-        val on = parse(s).filter { it.second }.map { it.first }
-        val icons = on.take(MAX_ICONS)
-        val menu = on.drop(MAX_ICONS) + (if (SETTINGS !in on) listOf(SETTINGS) else emptyList())
+        val on = parse(s).filter { it.second && it.first != SETTINGS }.map { it.first }
+        val icons = on.take(MAX_ICONS - 1) + SETTINGS
+        val menu = on.drop(MAX_ICONS - 1)
         return Layout(icons, menu)
     }
 }
@@ -73,6 +117,8 @@ class Settings(ctx: Context) {
         lockDelaySec = sp.getInt("lock_delay", 0),
         seenRelease = sp.getInt("seen_release", 0),
         topButtons = sp.getString("top_buttons", TopButtons.DEFAULT) ?: TopButtons.DEFAULT,
+        tabs = sp.getString("tabs", Panels.TABS_DEFAULT) ?: Panels.TABS_DEFAULT,
+        homeBlocks = sp.getString("home_blocks", Panels.BLOCKS_DEFAULT) ?: Panels.BLOCKS_DEFAULT,
     )
 
     private fun refresh() { _flow.value = read() }
@@ -82,6 +128,14 @@ class Settings(ctx: Context) {
     fun setRemindHour(v: Int) { sp.edit().putInt("remind_hour", v).apply(); refresh() }
     fun setLockDelay(v: Int) { sp.edit().putInt("lock_delay", v).apply(); refresh() }
     fun setTopButtons(v: String) { sp.edit().putString("top_buttons", v).apply(); refresh() }
+    fun setTabs(v: String) { sp.edit().putString("tabs", v).apply(); refresh() }
+    fun setHomeBlocks(v: String) { sp.edit().putString("home_blocks", v).apply(); refresh() }
+
+    /** «Вернуть как было»: нижняя панель, блоки главной и кнопки вверху. */
+    fun resetLook() {
+        sp.edit().remove("tabs").remove("home_blocks").remove("top_buttons").apply()
+        refresh()
+    }
     fun markReleaseSeen(id: Int) { sp.edit().putInt("seen_release", id).apply(); refresh() }
     fun selectChild(id: Long) { sp.edit().putLong("child", id).apply(); refresh() }
 

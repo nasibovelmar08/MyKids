@@ -299,4 +299,11 @@
         <item quantity="one">%d dərs sürüşdü</item>
         <item quantity="other">%d dərs sürüşdü</item>
     </plurals>
+    <string name="f_time_start">Başlanğıc</string>
+    <string name="f_time_end">Son</string>
+    <string name="act_time_error">Bitmə vaxtı başlanğıcdan gec olmalıdır</string>
+    <string name="f_free">Pulsuz məşğələ</string>
+    <string name="act_free">Pulsuz</string>
+    <string name="f_price">Ödəniş məbləği</string>
+    <string name="act_price">Məbləğ: %1$s</string>
 </resources>

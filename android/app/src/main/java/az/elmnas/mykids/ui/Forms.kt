@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -315,8 +317,14 @@ private fun MomentForm(m: Moment?, child: Child, vm: MainViewModel, close: () ->
 private fun ActivityForm(a: Activity?, child: Child, vm: MainViewModel, close: () -> Unit) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(a?.name ?: "") }
-    var days by remember { mutableIntStateOf(a?.days ?: 0) }
-    var time by remember { mutableStateOf(LocalTime.of((a?.minuteOfDay ?: 1020) / 60, (a?.minuteOfDay ?: 1020) % 60)) }
+    // Время по дням недели: день → начало и конец
+    val times = remember {
+        mutableStateMapOf<Int, Pair<LocalTime, LocalTime>>().apply {
+            a?.let { ActivityPlan.slots(it) }?.forEach { sl -> put(sl.dayOfWeek, minutesToTime(sl.start) to minutesToTime(sl.end)) }
+        }
+    }
+    var free by remember { mutableStateOf(a?.free ?: false) }
+    var price by remember { mutableStateOf(Texts.numberInput(a?.price)) }
     var payType by remember { mutableIntStateOf(a?.payType ?: ActivityPlan.PAY_MONTHLY) }
     var payDay by remember { mutableStateOf((a?.payDay ?: LocalDate.now().dayOfMonth).toString()) }
     var lessons by remember { mutableStateOf((a?.lessons ?: 8).toString()) }
@@ -324,23 +332,35 @@ private fun ActivityForm(a: Activity?, child: Child, vm: MainViewModel, close: (
     var paidFrom by remember { mutableStateOf<Long?>(a?.paidFrom) }
     val pd = payDay.trim().toIntOrNull()
     val ls = lessons.trim().toIntOrNull()
+    val pr = Texts.parseNumber(price)
     // Начало периода: пока не выбрано вручную — от числа оплаты (раз в месяц) или с сегодняшнего дня
     val start = paidFrom ?: if (payType == ActivityPlan.PAY_MONTHLY && pd != null && pd in 1..31) {
         ActivityPlan.lastPayDate(pd, today())
     } else today()
-    val valid = name.isNotBlank() && when (payType) {
-        ActivityPlan.PAY_MONTHLY -> pd != null && pd in 1..31
-        else -> ls != null && ls in 1..99
-    }
+    val timesOk = times.values.all { (from, to) -> to.isAfter(from) }
+    val payOk = free || (
+        (price.isBlank() || (pr != null && pr >= 0)) && when (payType) {
+            ActivityPlan.PAY_MONTHLY -> pd != null && pd in 1..31
+            else -> ls != null && ls in 1..99
+        }
+        )
     FormDialog(
         title = stringResource(if (a == null) R.string.act_add else R.string.act_edit),
         onDismiss = close,
-        saveEnabled = valid,
+        saveEnabled = name.isNotBlank() && timesOk && payOk,
         onSave = {
             val base = a ?: Activity(childId = child.id, name = "", paidFrom = start)
+            val slots = times.map { (dow, t) ->
+                ActivityPlan.Slot(dow, t.first.hour * 60 + t.first.minute, t.second.hour * 60 + t.second.minute)
+            }.sortedBy { it.dayOfWeek }
             vm.save(
                 base.copy(
-                    name = name.trim(), days = days, minuteOfDay = time.hour * 60 + time.minute,
+                    name = name.trim(),
+                    days = slots.fold(0) { acc, sl -> acc or ActivityPlan.bit(sl.dayOfWeek) },
+                    minuteOfDay = slots.firstOrNull()?.start ?: base.minuteOfDay,
+                    times = ActivityPlan.formatTimes(slots),
+                    free = free,
+                    price = if (free) null else pr,
                     payType = payType, payDay = pd ?: base.payDay, lessons = ls ?: base.lessons,
                     shiftOnMiss = shift, paidFrom = start,
                 ),
@@ -353,47 +373,73 @@ private fun ActivityForm(a: Activity?, child: Child, vm: MainViewModel, close: (
         Text(stringResource(R.string.f_act_days), style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DayOfWeek.entries.forEach { d ->
-                val bit = ActivityPlan.bit(d.value)
                 FilterChip(
-                    selected = days and bit != 0,
-                    onClick = { days = days xor bit },
+                    selected = times.containsKey(d.value),
+                    onClick = {
+                        if (times.containsKey(d.value)) {
+                            times.remove(d.value)
+                        } else {
+                            // Новый день — со временем последнего выбранного или 17:00–18:00
+                            times[d.value] = times.entries.maxByOrNull { it.key }?.value ?: (LocalTime.of(17, 0) to LocalTime.of(18, 0))
+                        }
+                    },
                     label = { Text(dayShort(ctx, d)) },
                 )
             }
         }
-        TimeField(stringResource(R.string.f_time), time, { time = it })
-        Text(stringResource(R.string.f_pay_type), style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = payType == ActivityPlan.PAY_MONTHLY,
-                onClick = { payType = ActivityPlan.PAY_MONTHLY },
-                label = { Text(stringResource(R.string.pay_monthly)) },
-            )
-            FilterChip(
-                selected = payType == ActivityPlan.PAY_LESSONS,
-                onClick = { payType = ActivityPlan.PAY_LESSONS },
-                label = { Text(stringResource(R.string.pay_lessons)) },
-            )
-        }
-        if (payType == ActivityPlan.PAY_MONTHLY) {
-            TextInput(stringResource(R.string.f_pay_day), payDay, { payDay = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
-        } else {
-            TextInput(stringResource(R.string.f_lessons), lessons, { lessons = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = shift, onCheckedChange = { shift = it })
-            Column {
-                Text(stringResource(R.string.f_shift))
-                Text(
-                    stringResource(R.string.f_shift_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        // Своё время начала и конца для каждого выбранного дня
+        times.keys.sorted().forEach { dow ->
+            val (from, to) = times.getValue(dow)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(dayShort(ctx, DayOfWeek.of(dow)), style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(40.dp))
+                TimeField(stringResource(R.string.f_time_start), from, { times[dow] = it to times.getValue(dow).second }, modifier = Modifier.weight(1f))
+                TimeField(stringResource(R.string.f_time_end), to, { times[dow] = times.getValue(dow).first to it }, modifier = Modifier.weight(1f))
+            }
+            if (!to.isAfter(from)) {
+                Text(stringResource(R.string.act_time_error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
-        DateField(stringResource(R.string.f_paid_from), start, { if (it != null) paidFrom = it })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = free, onCheckedChange = { free = it })
+            Text(stringResource(R.string.f_free))
+        }
+        if (!free) {
+            TextInput(stringResource(R.string.f_price), price, { price = it }, keyboard = KeyboardType.Decimal)
+            Text(stringResource(R.string.f_pay_type), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = payType == ActivityPlan.PAY_MONTHLY,
+                    onClick = { payType = ActivityPlan.PAY_MONTHLY },
+                    label = { Text(stringResource(R.string.pay_monthly)) },
+                )
+                FilterChip(
+                    selected = payType == ActivityPlan.PAY_LESSONS,
+                    onClick = { payType = ActivityPlan.PAY_LESSONS },
+                    label = { Text(stringResource(R.string.pay_lessons)) },
+                )
+            }
+            if (payType == ActivityPlan.PAY_MONTHLY) {
+                TextInput(stringResource(R.string.f_pay_day), payDay, { payDay = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
+            } else {
+                TextInput(stringResource(R.string.f_lessons), lessons, { lessons = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = shift, onCheckedChange = { shift = it })
+                Column {
+                    Text(stringResource(R.string.f_shift))
+                    Text(
+                        stringResource(R.string.f_shift_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            DateField(stringResource(R.string.f_paid_from), start, { if (it != null) paidFrom = it })
+        }
     }
 }
+
+private fun minutesToTime(m: Int): LocalTime = LocalTime.of((m / 60).coerceIn(0, 23), m % 60)
 
 @Composable
 private fun AttendanceForm(e: Editor.AttendanceE, vm: MainViewModel, close: () -> Unit) {
@@ -422,7 +468,7 @@ private fun AttendanceForm(e: Editor.AttendanceE, vm: MainViewModel, close: () -
         }
         if (!attended) {
             TextInput(stringResource(R.string.f_miss_reason), comment, { comment = it }, singleLine = false)
-            if (e.activity.shiftOnMiss) {
+            if (e.activity.shiftOnMiss && !e.activity.free) {
                 Text(
                     stringResource(R.string.act_miss_shifts),
                     style = MaterialTheme.typography.bodySmall,

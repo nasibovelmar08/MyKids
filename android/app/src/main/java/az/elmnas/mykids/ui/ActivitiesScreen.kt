@@ -167,16 +167,19 @@ private fun dueLabel(due: ActivityPlan.Due, today: Long): Int? {
     }
 }
 
-/** «Пн, Ср · 17:00». */
+/** «Вт 15:00–16:00, Чт 18:00–19:30». */
 fun scheduleText(ctx: Context, a: Activity): String {
-    val days = DayOfWeek.entries.filter { a.days and ActivityPlan.bit(it.value) != 0 }.joinToString(", ") { dayShort(ctx, it) }
-    val time = "%02d:%02d".format(a.minuteOfDay / 60, a.minuteOfDay % 60)
-    return (days.ifEmpty { ctx.getString(R.string.act_no_days) }) + " · " + time
+    val slots = ActivityPlan.slots(a)
+    if (slots.isEmpty()) return ctx.getString(R.string.act_no_days)
+    fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+    return slots.joinToString(", ") { dayShort(ctx, DayOfWeek.of(it.dayOfWeek)) + " " + hm(it.start) + "–" + hm(it.end) }
 }
 
-/** «Оплата: 5 января, через 16 дней» + сдвиг или остаток уроков. */
+/** «Сумма: 60 · Оплата: 5 января, через 16 дней» + сдвиг или остаток уроков; «Бесплатно». */
 fun payText(ctx: Context, a: Activity, due: ActivityPlan.Due, today: Long): String {
+    if (a.free) return ctx.getString(R.string.act_free)
     val parts = mutableListOf<String>()
+    a.price?.let { parts += ctx.getString(R.string.act_price, Texts.number(ctx, it, 2)) }
     if (due.lessonsLeft != null) parts += ctx.getString(R.string.act_lessons_left, due.lessonsLeft, a.lessons.coerceAtLeast(1))
     due.day?.let { d -> parts += ctx.getString(R.string.act_pay_on, Texts.date(ctx, d) + ", " + Texts.inDays(ctx, d - today)) }
     if (due.shiftedBy > 0) parts += ctx.resources.getQuantityString(R.plurals.act_shifted, due.shiftedBy, due.shiftedBy)

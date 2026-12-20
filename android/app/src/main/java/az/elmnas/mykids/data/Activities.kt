@@ -1,5 +1,6 @@
 package az.elmnas.mykids.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -21,7 +22,7 @@ data class Activity(
     val childId: Long,
     val name: String,
     val days: Int = 0,
-    /** Время занятия: минуты от начала дня (17:00 → 1020). */
+    /** Время начала из 1.0.4 (минуты от начала дня) — для дней без своего времени в [times]. */
     val minuteOfDay: Int = 17 * 60,
     /** [ActivityPlan.PAY_MONTHLY] или [ActivityPlan.PAY_LESSONS]. */
     val payType: Int = ActivityPlan.PAY_MONTHLY,
@@ -33,6 +34,12 @@ data class Activity(
     val shiftOnMiss: Boolean = false,
     /** Начало текущего оплаченного периода (epochDay). */
     val paidFrom: Long,
+    /** Время по дням: «2=900-960,4=1080-1140» — день недели = начало-конец в минутах. */
+    @ColumnInfo(defaultValue = "''") val times: String = "",
+    /** Сумма одной оплаты; null — не указана. */
+    val price: Double? = null,
+    /** Бесплатное занятие: без оплаты и её даты. */
+    @ColumnInfo(defaultValue = "0") val free: Boolean = false,
 )
 
 /** Отметка занятия: был или пропустил, при пропуске — причина. */
@@ -99,7 +106,28 @@ object ActivityPlan {
      */
     data class Due(val day: Long?, val shiftedBy: Int = 0, val lessonsLeft: Int? = null)
 
+    /** Начало и конец занятия в один день недели (минуты от начала дня). */
+    data class Slot(val dayOfWeek: Int, val start: Int, val end: Int)
+
+    /** Время по всем выбранным дням: своё из [Activity.times], иначе прежнее одно время на час. */
+    fun slots(a: Activity): List<Slot> {
+        val parsed = a.times.split(',').mapNotNull { part ->
+            val (d, range) = part.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+            val (s, e) = range.split('-').takeIf { it.size == 2 } ?: return@mapNotNull null
+            val dow = d.trim().toIntOrNull() ?: return@mapNotNull null
+            val start = s.trim().toIntOrNull() ?: return@mapNotNull null
+            val end = e.trim().toIntOrNull() ?: return@mapNotNull null
+            dow to Slot(dow, start, end)
+        }.toMap()
+        return (1..7).filter { a.days and bit(it) != 0 }.map { dow ->
+            parsed[dow] ?: Slot(dow, a.minuteOfDay, (a.minuteOfDay + 60).coerceAtMost(24 * 60 - 1))
+        }
+    }
+
+    fun formatTimes(slots: List<Slot>): String = slots.sortedBy { it.dayOfWeek }.joinToString(",") { "${it.dayOfWeek}=${it.start}-${it.end}" }
+
     fun due(a: Activity, marks: List<Attendance>, today: Long): Due {
+        if (a.free) return Due(null)
         val own = marks.filter { it.activityId == a.id && it.day >= a.paidFrom }
         return if (a.payType == PAY_LESSONS) dueByLessons(a, own, today) else dueMonthly(a, own)
     }

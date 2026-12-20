@@ -56,4 +56,24 @@ class ActivityPlanTest {
         val miss = listOf(Attendance(activityId = 1, day = day(2026, 12, 9), attended = false))
         assertEquals(day(2026, 12, 21), ActivityPlan.due(a, miss, day(2026, 12, 15)).day)
     }
+
+    @Test
+    fun slotsUseOwnTimeOrOldStart() {
+        // Вт и Чт; своё время только у вторника, четверг — прежние 17:00 и плюс час
+        val a = Activity(
+            id = 1, childId = 1, name = "English", days = ActivityPlan.bit(2) or ActivityPlan.bit(4),
+            minuteOfDay = 17 * 60, times = "2=900-960", paidFrom = 0,
+        )
+        assertEquals(
+            listOf(ActivityPlan.Slot(2, 900, 960), ActivityPlan.Slot(4, 1020, 1080)),
+            ActivityPlan.slots(a),
+        )
+        assertEquals("2=900-960,4=1020-1080", ActivityPlan.formatTimes(ActivityPlan.slots(a)))
+    }
+
+    @Test
+    fun freeClassHasNoPayment() {
+        val a = Activity(id = 1, childId = 1, name = "Chess", days = monWed, free = true, paidFrom = day(2026, 12, 1))
+        assertEquals(null, ActivityPlan.due(a, emptyList(), day(2026, 12, 20)).day)
+    }
 }

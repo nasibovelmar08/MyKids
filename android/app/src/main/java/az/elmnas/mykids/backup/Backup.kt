@@ -86,6 +86,7 @@ object Backup {
             JSONObject().put("id", it.id).put("childId", it.childId).put("name", it.name).put("days", it.days)
                 .put("minuteOfDay", it.minuteOfDay).put("payType", it.payType).put("payDay", it.payDay)
                 .put("lessons", it.lessons).put("shiftOnMiss", it.shiftOnMiss).put("paidFrom", it.paidFrom)
+                .put("times", it.times).put("price", it.price.orNull()).put("free", it.free)
         }))
         root.put("attendance", JSONArray(marks.map {
             JSONObject().put("id", it.id).put("activityId", it.activityId).put("day", it.day)
@@ -175,6 +176,7 @@ object Backup {
                 id = it.getLong("id"), childId = it.getLong("childId"), name = it.str("name"), days = it.optInt("days"),
                 minuteOfDay = it.optInt("minuteOfDay", 17 * 60), payType = it.optInt("payType"), payDay = it.optInt("payDay", 1),
                 lessons = it.optInt("lessons", 8), shiftOnMiss = it.optBoolean("shiftOnMiss"), paidFrom = it.getLong("paidFrom"),
+                times = it.str("times"), price = it.doubleOrNull("price"), free = it.optBoolean("free"),
             )
         }
         val marks = arr("attendance").map {

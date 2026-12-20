@@ -191,7 +191,7 @@ interface AttendanceDao {
         Child::class, Measurement::class, Vaccination::class, Visit::class, Illness::class, Moment::class,
         Activity::class, Attendance::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class KidsDatabase : RoomDatabase() {
@@ -226,9 +226,18 @@ abstract class KidsDatabase : RoomDatabase() {
             }
         }
 
+        /** 1.0.5: время по дням, сумма и «бесплатно»; прежнее время остаётся началом для всех дней. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `activities` ADD COLUMN `times` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `activities` ADD COLUMN `price` REAL")
+                db.execSQL("ALTER TABLE `activities` ADD COLUMN `free` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun create(ctx: Context): KidsDatabase =
             Room.databaseBuilder(ctx, KidsDatabase::class.java, "mykids.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

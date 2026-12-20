@@ -42,24 +42,24 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            4, "1.0.4", "20.12.2026",
+            5, "1.0.5", "20.12.2026",
             ru = listOf(
-                "Дополнительные занятия у каждого ребёнка: название, дни и время, оплата раз в месяц (число оплаты) или за количество уроков",
-                "Посещения: у каждого занятия отметка «Был» или «Пропустил», при пропуске можно написать причину",
-                "Сдвиг оплаты: отметка «Пропуск сдвигает оплату» для педагогов, которые берут за посещение, дата оплаты переносится сама",
-                "Кнопка «Оплачено» начинает новый оплаченный период; занятия входят в бэкап",
+                "Дополнительные занятия у каждого ребёнка (плитка «Занятия»): название, дни недели и для каждого дня своё время начала и конца",
+                "Оплата занятия: сумма, раз в месяц (число оплаты) или за количество уроков; галочка «Бесплатное занятие» убирает оплату",
+                "Посещения: «Был» или «Пропустил», при пропуске можно написать причину",
+                "«Пропуск сдвигает оплату» — для педагогов, которые берут за посещение; кнопка «Оплачено» начинает новый период",
             ),
             az = listOf(
-                "Hər uşaq üçün əlavə məşğələlər: adı, günləri və saatı, ödəniş ayda bir dəfə (ödəniş günü) və ya dərs sayına görə",
-                "Davamiyyət: hər məşğələ üçün «İştirak etdi» və ya «Buraxdı» qeydi, buraxanda səbəbini yazmaq olar",
-                "Ödənişin sürüşməsi: iştiraka görə pul alan müəllimlər üçün «Buraxılmış dərs ödənişi sürüşdürür» qeydi, ödəniş tarixi özü keçir",
-                "«Ödənildi» düyməsi yeni ödənilmiş dövrü başladır; məşğələlər ehtiyat nüsxəyə daxildir",
+                "Hər uşaq üçün əlavə məşğələlər («Məşğələlər» düyməsi): adı, həftənin günləri və hər gün üçün ayrıca başlanğıc və bitmə vaxtı",
+                "Məşğələnin ödənişi: məbləğ, ayda bir dəfə (ödəniş günü) və ya dərs sayına görə; «Pulsuz məşğələ» qeydi ödənişi götürür",
+                "Davamiyyət: «İştirak etdi» və ya «Buraxdı», buraxanda səbəbini yazmaq olar",
+                "«Buraxılmış dərs ödənişi sürüşdürür» — iştiraka görə pul alan müəllimlər üçün; «Ödənildi» düyməsi yeni dövrü başladır",
             ),
             en = listOf(
-                "Extra classes for each child: name, days and time, payment once a month (payment day) or per number of lessons",
-                "Attendance: mark each lesson as Attended or Missed, with a reason for a missed one",
-                "Payment shift: the option A missed lesson moves the payment, for teachers who charge per visit; the payment date moves by itself",
-                "The Paid button starts a new paid period; classes are included in backups",
+                "Extra classes for each child (Classes tile): name, days of the week and its own start and end time for each day",
+                "Class payment: amount, once a month (payment day) or per number of lessons; the Free class option removes payment",
+                "Attendance: Attended or Missed, with a reason for a missed lesson",
+                "A missed lesson moves the payment, for teachers who charge per visit; the Paid button starts a new period",
             ),
         ),
     )

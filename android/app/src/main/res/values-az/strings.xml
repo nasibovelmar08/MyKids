@@ -306,4 +306,7 @@
     <string name="act_free">Pulsuz</string>
     <string name="f_price">Ödəniş məbləği</string>
     <string name="act_price">Məbləğ: %1$s</string>
+    <string name="backup_share">Ehtiyat nüsxəni göndər</string>
+    <string name="backup_share_hint">WhatsApp, Telegram və ya poçta, başqa telefonda bərpa etmək üçün</string>
+    <string name="backup_restore_failed">Ehtiyat nüsxəni bərpa etmək alınmadı: %1$s</string>
 </resources>

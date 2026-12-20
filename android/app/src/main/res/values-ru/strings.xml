@@ -320,4 +320,7 @@
     <string name="act_free">Бесплатно</string>
     <string name="f_price">Сумма оплаты</string>
     <string name="act_price">Сумма: %1$s</string>
+    <string name="backup_share">Отправить бэкап</string>
+    <string name="backup_share_hint">В WhatsApp, Telegram или почту, чтобы восстановить на другом телефоне</string>
+    <string name="backup_restore_failed">Не удалось восстановить бэкап: %1$s</string>
 </resources>

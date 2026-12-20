@@ -215,6 +215,18 @@ fun SettingsScreen(
                     app.lock.allowExternalOnce()
                     exportLauncher.launch("MyKids_${LocalDate.now()}.zip")
                 }
+                // Как «Отправить копию…» в MyWallet: готовый файл сразу в WhatsApp, Telegram, почту
+                Item(stringResource(R.string.backup_share), stringResource(R.string.backup_share_hint)) {
+                    scope.launch {
+                        val f = runCatching { withContext(Dispatchers.IO) { Backup.exportForShare(ctx) } }.getOrNull()
+                        if (f == null) {
+                            snack(ctx.getString(R.string.backup_error))
+                        } else {
+                            app.lock.allowExternalOnce()
+                            shareBackup(ctx, f)
+                        }
+                    }
+                }
                 Item(stringResource(R.string.backup_import), null) {
                     app.lock.allowExternalOnce()
                     importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
@@ -363,7 +375,7 @@ fun SettingsScreen(
                 confirmRestore = null
                 scope.launch {
                     val r = runCatching { withContext(Dispatchers.IO) { Backup.restore(ctx, uri) } }
-                    snack(r.fold({ ctx.getString(R.string.backup_restored, it.children, it.records) }, { ctx.getString(R.string.backup_bad_file) }))
+                    snack(restoreMessage(ctx, r))
                 }
             },
             onDismiss = { confirmRestore = null },
@@ -557,3 +569,23 @@ private fun PinField(value: String, onChange: (String) -> Unit, label: String, i
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/** Системное меню «Поделиться» для готового файла бэкапа. */
+fun shareBackup(ctx: android.content.Context, f: java.io.File) {
+    val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("application/zip")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_SUBJECT, f.name)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.backup_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** Итог восстановления: «не бэкап» — только когда файл действительно не наш; иначе — причина. */
+fun restoreMessage(ctx: android.content.Context, r: kotlin.Result<Backup.Result>): String = r.fold(
+    { ctx.getString(R.string.backup_restored, it.children, it.records) },
+    { e ->
+        if (e is Backup.BadFile) ctx.getString(R.string.backup_bad_file)
+        else ctx.getString(R.string.backup_restore_failed, e.message ?: e.javaClass.simpleName)
+    },
+)

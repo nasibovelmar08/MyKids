@@ -105,6 +105,8 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
     var menuOpen by remember { mutableStateOf(false) }
     var itemMenu by remember { mutableStateOf<ItemMenu?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val app = ctx.applicationContext as az.elmnas.mykids.KidsApp
+    val incoming by app.incomingBackup.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState { Tab.entries.size }
 
@@ -270,6 +272,24 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
             },
             confirmButton = {},
             dismissButton = { TextButton(onClick = { quickAdd = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    // Бэкап, открытый из WhatsApp и т.п.: спросить и восстановить
+    incoming?.let { uri ->
+        ConfirmDialog(
+            text = stringResource(R.string.backup_restore_confirm),
+            confirm = stringResource(R.string.backup_restore),
+            onConfirm = {
+                app.incomingBackup.value = null
+                scope.launch {
+                    val r = runCatching {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { az.elmnas.mykids.backup.Backup.restore(ctx, uri) }
+                    }
+                    snack(restoreMessage(ctx, r))
+                }
+            },
+            onDismiss = { app.incomingBackup.value = null },
         )
     }
 

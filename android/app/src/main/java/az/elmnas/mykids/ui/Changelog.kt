@@ -42,24 +42,24 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            5, "1.0.5", "20.12.2026",
+            6, "1.0.6", "20.12.2026",
             ru = listOf(
-                "Дополнительные занятия у каждого ребёнка (плитка «Занятия»): название, дни недели и для каждого дня своё время начала и конца",
-                "Оплата занятия: сумма, раз в месяц (число оплаты) или за количество уроков; галочка «Бесплатное занятие» убирает оплату",
-                "Посещения: «Был» или «Пропустил», при пропуске можно написать причину",
-                "«Пропуск сдвигает оплату» — для педагогов, которые берут за посещение; кнопка «Оплачено» начинает новый период",
+                "Бэкап: новая кнопка «Отправить бэкап» — файл сразу уходит в WhatsApp, Telegram или почту, как в MyWallet",
+                "Полученный бэкап можно открыть прямо из WhatsApp или Telegram: «Открыть в MyKids» или «Поделиться → MyKids»",
+                "Восстановление на другом телефоне стало надёжнее, а при ошибке видна её причина",
+                "Занятия: своё время начала и конца для каждого дня, сумма оплаты и бесплатные занятия (из 1.0.5)",
             ),
             az = listOf(
-                "Hər uşaq üçün əlavə məşğələlər («Məşğələlər» düyməsi): adı, həftənin günləri və hər gün üçün ayrıca başlanğıc və bitmə vaxtı",
-                "Məşğələnin ödənişi: məbləğ, ayda bir dəfə (ödəniş günü) və ya dərs sayına görə; «Pulsuz məşğələ» qeydi ödənişi götürür",
-                "Davamiyyət: «İştirak etdi» və ya «Buraxdı», buraxanda səbəbini yazmaq olar",
-                "«Buraxılmış dərs ödənişi sürüşdürür» — iştiraka görə pul alan müəllimlər üçün; «Ödənildi» düyməsi yeni dövrü başladır",
+                "Ehtiyat nüsxə: yeni «Ehtiyat nüsxəni göndər» düyməsi — fayl dərhal WhatsApp, Telegram və ya poçta gedir, MyWallet-dəki kimi",
+                "Alınmış ehtiyat nüsxəni birbaşa WhatsApp və ya Telegram-dan açmaq olar: «MyKids-də aç» və ya «Paylaş → MyKids»",
+                "Başqa telefonda bərpa daha etibarlıdır, xəta olanda onun səbəbi görünür",
+                "Məşğələlər: hər gün üçün ayrıca başlanğıc və bitmə vaxtı, ödəniş məbləği və pulsuz məşğələlər (1.0.5-dən)",
             ),
             en = listOf(
-                "Extra classes for each child (Classes tile): name, days of the week and its own start and end time for each day",
-                "Class payment: amount, once a month (payment day) or per number of lessons; the Free class option removes payment",
-                "Attendance: Attended or Missed, with a reason for a missed lesson",
-                "A missed lesson moves the payment, for teachers who charge per visit; the Paid button starts a new period",
+                "Backup: new Send backup button sends the file straight to WhatsApp, Telegram or email, like in MyWallet",
+                "A received backup opens right from WhatsApp or Telegram: Open with MyKids or Share to MyKids",
+                "Restoring on another phone is more reliable, and an error now shows its reason",
+                "Classes: own start and end time for each day, payment amount and free classes (from 1.0.5)",
             ),
         ),
     )

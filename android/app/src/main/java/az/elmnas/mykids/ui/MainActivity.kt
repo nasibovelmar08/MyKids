@@ -2,6 +2,8 @@ package az.elmnas.mykids.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -42,6 +44,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) takeBackup(intent)
         if (Build.VERSION.SDK_INT >= 33 && !app.settings.askedNotifications()) {
             app.settings.setAskedNotifications()
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -75,6 +78,26 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeBackup(intent)
+    }
+
+    /** «Открыть в MyKids» / «Поделиться → MyKids» с файлом бэкапа. */
+    private fun takeBackup(intent: Intent?) {
+        val uri: Uri? = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> streamOf(intent)
+            else -> null
+        }
+        if (uri != null) app.incomingBackup.value = uri
+    }
+
+    @Suppress("DEPRECATION")
+    private fun streamOf(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
 
     override fun onStart() {
         super.onStart()

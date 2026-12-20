@@ -307,4 +307,7 @@
     <string name="act_free">Free</string>
     <string name="f_price">Payment amount</string>
     <string name="act_price">Amount: %1$s</string>
+    <string name="backup_share">Send backup</string>
+    <string name="backup_share_hint">To WhatsApp, Telegram or email, to restore on another phone</string>
+    <string name="backup_restore_failed">Could not restore the backup: %1$s</string>
 </resources>

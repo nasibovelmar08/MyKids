@@ -2,4 +2,6 @@
 <paths>
     <cache-path name="camera" path="camera/" />
     <cache-path name="reports" path="reports/" />
+    <!-- «Отправить бэкап»: наружу отдаётся только готовая копия -->
+    <cache-path name="shared" path="shared/" />
 </paths>

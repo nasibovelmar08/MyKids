@@ -18,7 +18,10 @@ import az.elmnas.mykids.widget.NextVaccineWidget
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.OutputStream
+import java.time.LocalDate
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -39,7 +42,19 @@ object Backup {
     private fun Any?.orNull(): Any = this ?: JSONObject.NULL
     private fun photoName(path: String?): Any = path?.let { File(it).name } ?: JSONObject.NULL
 
-    suspend fun export(ctx: Context, uri: Uri): Result {
+    suspend fun export(ctx: Context, uri: Uri): Result =
+        ctx.contentResolver.openOutputStream(uri, "wt")?.use { write(ctx, it) } ?: throw BadFile()
+
+    /** Готовый файл для «Поделиться» (WhatsApp, Telegram, почта): cache/shared/MyKids_<дата>.zip. */
+    suspend fun exportForShare(ctx: Context): File {
+        val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = File(dir, "MyKids_${LocalDate.now()}.zip")
+        file.outputStream().use { write(ctx, it) }
+        return file
+    }
+
+    private suspend fun write(ctx: Context, out: OutputStream): Result {
         val db = (ctx.applicationContext as KidsApp).db
         val children = db.children().all()
         val ms = db.measurements().all()
@@ -96,18 +111,17 @@ object Backup {
         val photos = (children.map { it.photo } + visits.map { it.photo } + moments.map { it.photo })
             .filterNotNull().map(::File).filter { it.exists() }
 
-        ctx.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-            ZipOutputStream(out.buffered()).use { zip ->
-                zip.putNextEntry(ZipEntry(JSON))
-                zip.write(root.toString().toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-                for (f in photos) {
-                    zip.putNextEntry(ZipEntry(PHOTOS + f.name))
-                    f.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                }
-            }
-        } ?: throw BadFile()
+        val zip = ZipOutputStream(out.buffered())
+        zip.putNextEntry(ZipEntry(JSON))
+        zip.write(root.toString().toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+        for (f in photos) {
+            zip.putNextEntry(ZipEntry(PHOTOS + f.name))
+            f.inputStream().use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
+        zip.finish()
+        zip.flush()
         return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size)
     }
 
@@ -116,26 +130,72 @@ object Backup {
         val app = ctx.applicationContext as KidsApp
         val photoDir = PhotoStore.dir(ctx)
         val tmpDir = File(ctx.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
-        var json: String? = null
-        ctx.contentResolver.openInputStream(uri)?.use { input ->
-            ZipInputStream(input.buffered()).use { zip ->
-                while (true) {
-                    val e = zip.nextEntry ?: break
+        // Сначала копия во временный файл: так файл из WhatsApp, Telegram или облака читается целиком
+        val input = File(ctx.cacheDir, "restore-input.bin")
+        try {
+            ctx.contentResolver.openInputStream(uri)?.use { src -> input.outputStream().use { src.copyTo(it) } } ?: throw BadFile()
+            val json = readArchive(input, tmpDir)
+            val root = runCatching { JSONObject(json ?: throw BadFile()) }.getOrElse { throw BadFile() }
+            if (!isOurs(root)) throw BadFile()
+            return restoreJson(ctx, app, root, photoDir, tmpDir)
+        } finally {
+            input.delete()
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    /** Бэкап MyKids: метка «MyKids» или (на случай правки файла) дети и прививки на месте. */
+    private fun isOurs(root: JSONObject): Boolean =
+        root.optString("app").equals("MyKids", ignoreCase = true) ||
+            (root.has("children") && root.has("vaccinations"))
+
+    /**
+     * Достаёт data.json и фото. Zip читается по оглавлению (ZipFile) — так открываются и архивы,
+     * пересобранные другими программами; если это не zip — пробуем как сам data.json.
+     */
+    private fun readArchive(file: File, tmpDir: File): String? {
+        fun savePhoto(entryName: String, copy: (OutputStream) -> Unit) {
+            val name = File(entryName).name
+            if (name.isNotBlank() && !name.contains("..")) File(tmpDir, name).outputStream().use(copy)
+        }
+        fun isJson(n: String) = n == JSON || n.endsWith("/$JSON")
+        fun isPhoto(n: String) = n.startsWith(PHOTOS) || n.contains("/$PHOTOS")
+        val fromZipFile = runCatching {
+            var json: String? = null
+            ZipFile(file).use { zf ->
+                for (e in zf.entries()) {
+                    if (e.isDirectory) continue
                     when {
-                        e.name == JSON -> json = zip.readBytes().toString(Charsets.UTF_8)
-                        e.name.startsWith(PHOTOS) && !e.isDirectory -> {
-                            val name = File(e.name).name
-                            if (name.isNotBlank() && !name.contains("..")) {
-                                File(tmpDir, name).outputStream().use { zip.copyTo(it) }
-                            }
-                        }
+                        isJson(e.name) -> json = zf.getInputStream(e).use { it.readBytes().toString(Charsets.UTF_8) }
+                        isPhoto(e.name) -> savePhoto(e.name) { out -> zf.getInputStream(e).use { it.copyTo(out) } }
                     }
                 }
             }
-        } ?: throw BadFile()
-        val root = runCatching { JSONObject(json ?: throw BadFile()) }.getOrElse { throw BadFile() }
-        if (root.optString("app") != "MyKids") throw BadFile()
+            json
+        }
+        fromZipFile.getOrNull()?.let { return it }
+        // Запасной путь: поток zip без оглавления
+        val fromStream = runCatching {
+            var json: String? = null
+            ZipInputStream(file.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val e = zip.nextEntry ?: break
+                    if (e.isDirectory) continue
+                    when {
+                        isJson(e.name) -> json = zip.readBytes().toString(Charsets.UTF_8)
+                        isPhoto(e.name) -> savePhoto(e.name) { zip.copyTo(it) }
+                    }
+                }
+            }
+            json
+        }
+        fromStream.getOrNull()?.let { return it }
+        // Не архив: может быть сам data.json
+        val text = runCatching { file.readText(Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t') }.getOrNull()
+        return text?.takeIf { it.startsWith("{") }
+    }
 
+    private suspend fun restoreJson(ctx: Context, app: KidsApp, root: JSONObject, photoDir: File, tmpDir: File): Result {
         fun photo(o: JSONObject): String? {
             val n = o.strOrNull("photo") ?: return null
             val f = File(photoDir, n)
@@ -198,16 +258,17 @@ object Backup {
             db.activities().insertAll(acts)
             db.attendance().insertAll(marks)
         }
-        // Фото: старые удаляем, новые переносим
-        photoDir.listFiles()?.forEach { it.delete() }
-        tmpDir.listFiles()?.forEach { f -> f.copyTo(File(photoDir, f.name), overwrite = true) }
-        tmpDir.deleteRecursively()
+        // Данные уже на месте: ошибки дальше (фото, будильники, виджет) не отменяют восстановление
+        runCatching {
+            photoDir.listFiles()?.forEach { it.delete() }
+            tmpDir.listFiles()?.forEach { f -> f.copyTo(File(photoDir, f.name), overwrite = true) }
+        }
 
         if (children.none { it.id == app.settings.current.selectedChildId }) {
             app.settings.selectChild(children.firstOrNull()?.id ?: 0)
         }
-        Reminders.rescheduleAll(ctx)
-        NextVaccineWidget.refresh(ctx)
+        runCatching { Reminders.rescheduleAll(ctx) }
+        runCatching { NextVaccineWidget.refresh(ctx) }
         return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size)
     }
 }

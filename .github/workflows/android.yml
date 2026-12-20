@@ -63,9 +63,9 @@ jobs:
           else
             ./gradlew --stacktrace testDebugUnitTest assembleDebug
           fi
-          # Понятное имя файла: mykids-1.0.0.apk
+          # Понятное имя файла: MyKids_v1.0.0.apk
           for f in $(find app/build/outputs/apk -name '*.apk'); do
-            mv "$f" "$(dirname "$f")/mykids-${APP_VERSION}$(basename "$f" .apk | grep -o -- '-debug' || true).apk"
+            mv "$f" "$(dirname "$f")/MyKids_v${APP_VERSION}$(basename "$f" .apk | grep -o -- '-debug' || true).apk"
           done
 
       # Отчёт тестов — только если что-то упало: видно, какой тест и почему
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: mykids-apk-${{ github.run_number }}
-          path: ${{ env.SIGNING_KEYSTORE_FILE != '' && 'android/app/build/outputs/apk/release' || 'android/app/build/outputs/apk/debug' }}/mykids-*.apk
+          path: ${{ env.SIGNING_KEYSTORE_FILE != '' && 'android/app/build/outputs/apk/release' || 'android/app/build/outputs/apk/debug' }}/MyKids_v*.apk
           if-no-files-found: error
           retention-days: 30
 

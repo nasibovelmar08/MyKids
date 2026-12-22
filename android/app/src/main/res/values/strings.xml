@@ -323,4 +323,16 @@
     <string name="look_pinned">Pinned</string>
     <string name="look_move_up">Move up</string>
     <string name="look_move_down">Move down</string>
+    <!-- 1.0.8: напоминание об оплате и отчёт по расходам -->
+    <string name="notif_pay_title">Payment due today: %1$s</string>
+    <string name="notif_pay_text">%1$s, amount %2$s</string>
+    <string name="exp_title">Class expenses</string>
+    <string name="exp_total">Total: %1$s</string>
+    <string name="exp_all_children">For all children</string>
+    <string name="exp_empty">No payments this month. Tap Paid on a class, and the payment shows up here.</string>
+    <string name="exp_no_amount">amount not set</string>
+    <string name="exp_prev_month">Previous month</string>
+    <string name="exp_next_month">Next month</string>
+    <string name="exp_delete_title">Delete payment?</string>
+    <string name="exp_delete_text">%1$s, %2$s. Only this record is removed from the report.</string>
 </resources>

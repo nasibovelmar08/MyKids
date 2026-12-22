@@ -322,4 +322,16 @@
     <string name="look_pinned">Bərkidilib</string>
     <string name="look_move_up">Yuxarı</string>
     <string name="look_move_down">Aşağı</string>
+    <!-- 1.0.8: напоминание об оплате и отчёт по расходам -->
+    <string name="notif_pay_title">Bu gün ödəniş: %1$s</string>
+    <string name="notif_pay_text">%1$s, məbləğ %2$s</string>
+    <string name="exp_title">Məşğələ xərcləri</string>
+    <string name="exp_total">Cəmi: %1$s</string>
+    <string name="exp_all_children">Bütün uşaqlar üzrə</string>
+    <string name="exp_empty">Bu ay ödəniş yoxdur. Məşğələdə «Ödənildi» düyməsini basın, ödəniş burada görünəcək.</string>
+    <string name="exp_no_amount">məbləğ göstərilməyib</string>
+    <string name="exp_prev_month">Əvvəlki ay</string>
+    <string name="exp_next_month">Növbəti ay</string>
+    <string name="exp_delete_title">Ödəniş silinsin?</string>
+    <string name="exp_delete_text">%1$s, %2$s. Hesabatdan yalnız bu qeyd silinəcək.</string>
 </resources>

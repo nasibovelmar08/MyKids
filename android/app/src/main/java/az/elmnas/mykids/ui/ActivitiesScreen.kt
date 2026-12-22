@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
@@ -45,13 +46,26 @@ import java.time.LocalDate
 
 /** Список доп. занятий ребёнка. */
 @Composable
-fun ActivitiesScreen(vm: MainViewModel, child: Child, onBack: () -> Unit, onOpen: (Activity) -> Unit, onEdit: (Editor) -> Unit) {
+fun ActivitiesScreen(
+    vm: MainViewModel,
+    child: Child,
+    onBack: () -> Unit,
+    onOpen: (Activity) -> Unit,
+    onExpenses: () -> Unit,
+    onEdit: (Editor) -> Unit,
+) {
     val ctx = LocalContext.current
     val list by vm.activities.collectAsStateWithLifecycle()
     val marks by vm.attendance.collectAsStateWithLifecycle()
     val today = LocalDate.now().toEpochDay()
     val menu = LocalItemMenu.current
-    OverlayScreen(stringResource(R.string.act_title, child.name), onBack, floating = { AddFab { onEdit(Editor.ActivityE(null)) } }) { pad ->
+    OverlayScreen(
+        stringResource(R.string.act_title, child.name), onBack,
+        actions = {
+            IconButton(onClick = onExpenses) { Icon(Icons.AutoMirrored.Filled.ReceiptLong, stringResource(R.string.exp_title)) }
+        },
+        floating = { AddFab { onEdit(Editor.ActivityE(null)) } },
+    ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (list.isEmpty()) item {
                 EmptyHint(stringResource(R.string.act_empty), Icons.Filled.School, stringResource(R.string.act_empty_action)) {

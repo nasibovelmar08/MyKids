@@ -187,3 +187,52 @@ object ActivityPlan {
         return Due(null, lessonsLeft = (n - used).coerceAtLeast(0))
     }
 }
+
+/**
+ * Оплата занятия — запись для отчёта по расходам (с 1.0.8).
+ * Пишется кнопкой «Оплачено»; название и сумма копируются, чтобы отчёт не менялся
+ * после правки или удаления занятия.
+ */
+@Entity(
+    tableName = "payments",
+    foreignKeys = [ForeignKey(entity = Child::class, parentColumns = ["id"], childColumns = ["childId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("childId")],
+)
+data class Payment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val childId: Long,
+    val activityId: Long,
+    val name: String,
+    /** Дата оплаты (epochDay) — по ней оплата попадает в месяц отчёта. */
+    val day: Long,
+    /** Сумма; null — у занятия не была указана сумма. */
+    val amount: Double?,
+)
+
+/** Отчёт по расходам за месяц — без Android, проверяется тестами. */
+object Expenses {
+    data class ChildMonth(val childId: Long, val payments: List<Payment>, val total: Double)
+
+    data class Month(val children: List<ChildMonth>, val total: Double)
+
+    /** Первое число месяца, в котором лежит [day]. */
+    fun monthStart(day: Long): Long = LocalDate.ofEpochDay(day).withDayOfMonth(1).toEpochDay()
+
+    fun shiftMonth(monthStart: Long, by: Long): Long = LocalDate.ofEpochDay(monthStart).plusMonths(by).toEpochDay()
+
+    /**
+     * Оплаты за месяц, начинающийся с [monthStart], по детям в порядке [childOrder].
+     * Оплаты без суммы показываются, но в итог не входят.
+     */
+    fun month(payments: List<Payment>, monthStart: Long, childOrder: List<Long>): Month {
+        val end = shiftMonth(monthStart, 1)
+        val inMonth = payments.filter { it.day in monthStart until end }
+        val byChild = inMonth.groupBy { it.childId }
+        val order = childOrder.filter { it in byChild } + byChild.keys.filter { it !in childOrder }
+        val children = order.map { id ->
+            val list = byChild.getValue(id).sortedWith(compareBy({ it.day }, { it.id }))
+            ChildMonth(id, list, list.sumOf { it.amount ?: 0.0 })
+        }
+        return Month(children, children.sumOf { it.total })
+    }
+}

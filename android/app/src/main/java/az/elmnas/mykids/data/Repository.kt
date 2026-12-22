@@ -88,8 +88,15 @@ class Repository(private val ctx: Context, val db: KidsDatabase) {
         PhotoStore.delete(m.photo)
     }
 
-    suspend fun saveActivity(a: Activity) { db.activities().upsert(a) }
-    suspend fun deleteActivity(a: Activity) { db.activities().delete(a) } // отметки удаляются каскадом
+    /** После изменений занятий и отметок переставляется напоминание о дне оплаты. */
+    private suspend fun payChanged() { Reminders.rescheduleAll(ctx) }
+
+    suspend fun saveActivity(a: Activity) { db.activities().upsert(a); payChanged() }
+    suspend fun deleteActivity(a: Activity) {
+        db.activities().delete(a) // отметки удаляются каскадом, оплаты остаются в отчёте
+        Reminders.cancelPay(ctx, a.id)
+        payChanged()
+    }
 
     /** Одна отметка на день: повторная отметка того же дня заменяет прежнюю. */
     suspend fun saveAttendance(a: Attendance) {
@@ -98,10 +105,22 @@ class Repository(private val ctx: Context, val db: KidsDatabase) {
             if (same != null && same.id != a.id) db.attendance().delete(same)
             db.attendance().upsert(a)
         }
+        payChanged()
     }
 
-    suspend fun deleteAttendance(a: Attendance) { db.attendance().delete(a) }
+    suspend fun deleteAttendance(a: Attendance) { db.attendance().delete(a); payChanged() }
 
-    /** «Оплачено»: новый оплаченный период начинается с даты оплаты. */
-    suspend fun markPaid(a: Activity, day: Long) { db.activities().upsert(a.copy(paidFrom = day)) }
+    /**
+     * «Оплачено»: новый оплаченный период начинается с даты оплаты,
+     * оплата записывается в отчёт по расходам с суммой занятия.
+     */
+    suspend fun markPaid(a: Activity, day: Long) {
+        db.withTransaction {
+            db.activities().upsert(a.copy(paidFrom = day))
+            if (!a.free) db.payments().insert(Payment(childId = a.childId, activityId = a.id, name = a.name, day = day, amount = a.price))
+        }
+        payChanged()
+    }
+
+    suspend fun deletePayment(p: Payment) { db.payments().delete(p) }
 }

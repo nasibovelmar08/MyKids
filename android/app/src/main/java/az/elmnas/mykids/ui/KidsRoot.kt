@@ -96,6 +96,8 @@ enum class Tab(val id: String, val title: Int, val icon: ImageVector) {
 /** Экраны поверх вкладок. */
 enum class Page {
     VISITS, ILLNESSES, SETTINGS, BACKUP, ACTIVITIES, ACTIVITY,
+    /** Отчёт по расходам на занятия (из экрана занятий). */
+    EXPENSES,
     /** Вкладки, убранные из нижней панели, открываются отдельным экраном. */
     GROWTH, VACCINES, MOMENTS,
 }
@@ -148,7 +150,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
     }
 
     // «Назад»: экран поверх → вкладки; любая вкладка, кроме первой, → Главная, а не выход
-    BackHandler(enabled = page != null) { page = if (page == Page.ACTIVITY) Page.ACTIVITIES else null }
+    BackHandler(enabled = page != null) { page = if (page == Page.ACTIVITY || page == Page.EXPENSES) Page.ACTIVITIES else null }
     BackHandler(enabled = page == null && pager.currentPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
 
     val current = child
@@ -252,7 +254,8 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                         when (p) {
                             Page.VISITS -> VisitsScreen(vm, current, { page = null }) { editor = it }
                             Page.ILLNESSES -> IllnessesScreen(vm, current, { page = null }) { editor = it }
-                            Page.ACTIVITIES -> ActivitiesScreen(vm, current, { page = null }, { activityId = it.id; page = Page.ACTIVITY }) { editor = it }
+                            Page.ACTIVITIES -> ActivitiesScreen(vm, current, { page = null }, { activityId = it.id; page = Page.ACTIVITY }, { page = Page.EXPENSES }) { editor = it }
+                            Page.EXPENSES -> ExpensesScreen(vm, list) { page = Page.ACTIVITIES }
                             Page.ACTIVITY -> ActivityScreen(vm, activityId, { page = Page.ACTIVITIES }) { editor = it }
                             Page.GROWTH -> TabOverlay(Tab.GROWTH, { page = null }, { editor = Editor.MeasurementE(null) }) {
                                 GrowthScreen(vm, current) { editor = it }

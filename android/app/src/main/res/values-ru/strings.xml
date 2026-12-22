@@ -336,4 +336,16 @@
     <string name="look_pinned">Закреплено</string>
     <string name="look_move_up">Выше</string>
     <string name="look_move_down">Ниже</string>
+    <!-- 1.0.8: напоминание об оплате и отчёт по расходам -->
+    <string name="notif_pay_title">Оплата сегодня: %1$s</string>
+    <string name="notif_pay_text">%1$s, сумма %2$s</string>
+    <string name="exp_title">Расходы на занятия</string>
+    <string name="exp_total">Итого: %1$s</string>
+    <string name="exp_all_children">По всем детям</string>
+    <string name="exp_empty">В этом месяце оплат нет. Нажмите «Оплачено» у занятия, и оплата появится здесь.</string>
+    <string name="exp_no_amount">сумма не указана</string>
+    <string name="exp_prev_month">Предыдущий месяц</string>
+    <string name="exp_next_month">Следующий месяц</string>
+    <string name="exp_delete_title">Удалить оплату?</string>
+    <string name="exp_delete_text">%1$s, %2$s. Из отчёта уберётся только эта запись.</string>
 </resources>

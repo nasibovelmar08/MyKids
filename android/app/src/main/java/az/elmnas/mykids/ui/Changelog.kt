@@ -42,24 +42,21 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            7, "1.0.7", "20.12.2026",
+            8, "1.0.8", "22.12.2026",
             ru = listOf(
-                "В настройках раздел «Главный экран и меню», как в MyWallet: блоки главной, нижняя панель и кнопки вверху — включить, выключить и расставить по порядку",
-                "Выключенные вкладки нижней панели открываются из меню ⋮",
-                "Кнопка «Настройки» закреплена: всегда самая правая в верхней панели",
-                "Бэкап можно сразу отправить в WhatsApp или Telegram и открыть на другом телефоне (из 1.0.6)",
+                "Напоминание о дне оплаты: в день оплаты доп. занятия приходит уведомление, в тот же час, что и о прививках. Для бесплатных занятий напоминания нет",
+                "Отчёт «Расходы на занятия»: значок в экране занятий, оплаты за месяц по каждому ребёнку и итог",
+                "Каждое нажатие «Оплачено» записывается в отчёт с суммой занятия; ошибочную запись можно удалить нажатием на неё",
             ),
             az = listOf(
-                "Ayarlarda «Əsas ekran və menyu» bölməsi, MyWallet-dəki kimi: əsas ekranın blokları, aşağı panel və yuxarı düymələr — yandırmaq, söndürmək və sıraya düzmək",
-                "Aşağı paneldə söndürülmüş bölmələr ⋮ menyusundan açılır",
-                "«Ayarlar» düyməsi bərkidilib: yuxarı paneldə həmişə ən sağdadır",
-                "Ehtiyat nüsxəni dərhal WhatsApp və ya Telegram-a göndərib başqa telefonda açmaq olar (1.0.6-dan)",
+                "Ödəniş günü xatırlatması: əlavə məşğələnin ödəniş günü bildiriş gəlir, peyvənd xatırlatması ilə eyni saatda. Pulsuz məşğələlər üçün xatırlatma yoxdur",
+                "«Məşğələ xərcləri» hesabatı: məşğələlər ekranındakı nişan, hər uşaq üzrə ayın ödənişləri və cəmi",
+                "Hər «Ödənildi» basılanda ödəniş məşğələnin məbləği ilə hesabata yazılır; səhv qeydi üzərinə basıb silmək olar",
             ),
             en = listOf(
-                "New Home screen and menu section in Settings, like in MyWallet: home blocks, bottom bar and top buttons can be turned on, off and reordered",
-                "Tabs turned off in the bottom bar open from the ⋮ menu",
-                "The Settings button is pinned: always the rightmost in the top bar",
-                "A backup can be sent straight to WhatsApp or Telegram and opened on another phone (from 1.0.6)",
+                "Payment day reminder: on a class payment day you get a notification, at the same hour as vaccine reminders. Free classes get no reminder",
+                "New Class expenses report: the icon on the classes screen shows each child's payments for the month and the total",
+                "Every tap on Paid is saved to the report with the class amount; tap a wrong record to delete it",
             ),
         ),
     )

@@ -10,6 +10,7 @@ import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.data.Illness
 import az.elmnas.mykids.data.Measurement
 import az.elmnas.mykids.data.Moment
+import az.elmnas.mykids.data.Payment
 import az.elmnas.mykids.data.Vaccination
 import az.elmnas.mykids.data.Visit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +52,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val activities = perChild { db.activities().observe(it) }
     val attendance = perChild { db.attendance().observeForChild(it) }
 
+    /** Все оплаты всех детей — для отчёта по расходам. */
+    val payments: StateFlow<List<Payment>> = db.payments().observeAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     fun select(c: Child) = settings.selectChild(c.id)
 
     fun addChild(c: Child, withSchedule: Boolean) = viewModelScope.launch {
@@ -79,6 +84,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun save(a: Activity) = viewModelScope.launch { repo.saveActivity(a) }
     fun delete(a: Activity) = viewModelScope.launch { repo.deleteActivity(a) }
     fun markPaid(a: Activity, day: Long) = viewModelScope.launch { repo.markPaid(a, day) }
+    fun delete(p: Payment) = viewModelScope.launch { repo.deletePayment(p) }
 
     fun save(a: Attendance) = viewModelScope.launch { repo.saveAttendance(a) }
     fun delete(a: Attendance) = viewModelScope.launch { repo.deleteAttendance(a) }

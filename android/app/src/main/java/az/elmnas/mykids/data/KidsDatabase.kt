@@ -186,12 +186,30 @@ interface AttendanceDao {
     suspend fun insertAll(list: List<Attendance>)
 }
 
+@Dao
+interface PaymentDao {
+    @Query("SELECT * FROM payments ORDER BY day DESC, id DESC")
+    fun observeAll(): Flow<List<Payment>>
+
+    @Query("SELECT * FROM payments ORDER BY day, id")
+    suspend fun all(): List<Payment>
+
+    @Insert
+    suspend fun insert(p: Payment): Long
+
+    @Delete
+    suspend fun delete(p: Payment)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<Payment>)
+}
+
 @Database(
     entities = [
         Child::class, Measurement::class, Vaccination::class, Visit::class, Illness::class, Moment::class,
-        Activity::class, Attendance::class,
+        Activity::class, Attendance::class, Payment::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class KidsDatabase : RoomDatabase() {
@@ -203,6 +221,7 @@ abstract class KidsDatabase : RoomDatabase() {
     abstract fun moments(): MomentDao
     abstract fun activities(): ActivityDao
     abstract fun attendance(): AttendanceDao
+    abstract fun payments(): PaymentDao
 
     companion object {
         /** 1.0.4: доп. занятия и посещения — новые таблицы, старые данные не трогаются. */
@@ -235,9 +254,22 @@ abstract class KidsDatabase : RoomDatabase() {
             }
         }
 
+        /** 1.0.8: оплаты для отчёта по расходам — новая таблица, старые данные не трогаются. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `payments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`childId` INTEGER NOT NULL, `activityId` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
+                        "`day` INTEGER NOT NULL, `amount` REAL, " +
+                        "FOREIGN KEY(`childId`) REFERENCES `children`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_childId` ON `payments` (`childId`)")
+            }
+        }
+
         fun create(ctx: Context): KidsDatabase =
             Room.databaseBuilder(ctx, KidsDatabase::class.java, "mykids.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

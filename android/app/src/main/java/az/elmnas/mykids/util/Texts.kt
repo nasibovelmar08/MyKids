@@ -94,6 +94,19 @@ object Texts {
         return f.format(v)
     }
 
+    /** Размеры для списков: «обувь 28, одежда 110»; пусто — размеров нет. */
+    fun sizes(ctx: Context, shoe: String, clothes: String): String = listOfNotNull(
+        shoe.takeIf { it.isNotBlank() }?.let { ctx.getString(R.string.shoe_short) + " " + it },
+        clothes.takeIf { it.isNotBlank() }?.let { ctx.getString(R.string.clothes_short) + " " + it },
+    ).joinToString(", ")
+
+    /** Изменение со знаком: «+3 см», «−0,2 кг», «0 см». */
+    fun signed(ctx: Context, v: Double, unit: String): String {
+        val r = Math.round(v * 10) / 10.0
+        val sign = when { r > 0 -> "+"; r < 0 -> "−"; else -> "" }
+        return sign + number(ctx, kotlin.math.abs(r)) + " " + unit
+    }
+
     /** Разбор числа с запятой или точкой: «12,6» → 12.6. */
     fun parseNumber(s: String): Double? = s.trim().replace(',', '.').replace(" ", "").toDoubleOrNull()
 

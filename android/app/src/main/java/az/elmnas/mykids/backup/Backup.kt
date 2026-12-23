@@ -79,6 +79,7 @@ object Backup {
             JSONObject().put("id", it.id).put("childId", it.childId).put("day", it.day)
                 .put("heightCm", it.heightCm.orNull()).put("weightKg", it.weightKg.orNull())
                 .put("headCm", it.headCm.orNull()).put("note", it.note)
+                .put("shoeSize", it.shoeSize).put("clothesSize", it.clothesSize)
         }))
         root.put("vaccinations", JSONArray(vs.map {
             JSONObject().put("id", it.id).put("childId", it.childId).put("code", it.code).put("title", it.title)
@@ -218,7 +219,9 @@ object Backup {
         }
         val ms = arr("measurements").map {
             Measurement(it.getLong("id"), it.getLong("childId"), it.getLong("day"), it.doubleOrNull("heightCm"),
-                it.doubleOrNull("weightKg"), it.doubleOrNull("headCm"), it.str("note"))
+                it.doubleOrNull("weightKg"), it.doubleOrNull("headCm"), it.str("note"),
+                // Размеров нет в бэкапах до 1.0.9 — тогда пусто
+                it.str("shoeSize"), it.str("clothesSize"))
         }
         val vs = arr("vaccinations").map {
             Vaccination(it.getLong("id"), it.getLong("childId"), it.str("code"), it.str("title"), it.optInt("dose"),

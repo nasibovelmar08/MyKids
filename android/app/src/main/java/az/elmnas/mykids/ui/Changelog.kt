@@ -42,21 +42,21 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            8, "1.0.8", "22.12.2026",
+            9, "1.0.9", "23.12.2026",
             ru = listOf(
-                "Напоминание о дне оплаты: в день оплаты доп. занятия приходит уведомление, в тот же час, что и о прививках. Для бесплатных занятий напоминания нет",
-                "Отчёт «Расходы на занятия»: значок в экране занятий, оплаты за месяц по каждому ребёнку и итог",
-                "Каждое нажатие «Оплачено» записывается в отчёт с суммой занятия; ошибочную запись можно удалить нажатием на неё",
+                "Раздел «Рост и размеры»: сверху карточка «Сейчас» с последним ростом, весом, размером обуви и одежды, чтобы быстро глянуть в магазине",
+                "В замер можно записать размер обуви и одежды",
+                "В новом замере видна прошлая запись и на сколько ребёнок вырос и поправился; в списке замеров у каждой записи тоже видна прибавка",
             ),
             az = listOf(
-                "Ödəniş günü xatırlatması: əlavə məşğələnin ödəniş günü bildiriş gəlir, peyvənd xatırlatması ilə eyni saatda. Pulsuz məşğələlər üçün xatırlatma yoxdur",
-                "«Məşğələ xərcləri» hesabatı: məşğələlər ekranındakı nişan, hər uşaq üzrə ayın ödənişləri və cəmi",
-                "Hər «Ödənildi» basılanda ödəniş məşğələnin məbləği ilə hesabata yazılır; səhv qeydi üzərinə basıb silmək olar",
+                "«Boy və ölçülər» bölməsi: yuxarıda «İndi» kartı, son boy, çəki, ayaqqabı və geyim ölçüsü ilə, mağazada tez baxmaq üçün",
+                "Ölçüyə ayaqqabı və geyim ölçüsünü yazmaq olar",
+                "Yeni ölçüdə əvvəlki qeyd və uşağın nə qədər böyüdüyü görünür; ölçülər siyahısında da hər qeydin artımı görünür",
             ),
             en = listOf(
-                "Payment day reminder: on a class payment day you get a notification, at the same hour as vaccine reminders. Free classes get no reminder",
-                "New Class expenses report: the icon on the classes screen shows each child's payments for the month and the total",
-                "Every tap on Paid is saved to the report with the class amount; tap a wrong record to delete it",
+                "Height & sizes: a Now card on top shows the latest height, weight, shoe and clothing size, handy in a shop",
+                "A measurement can now include shoe and clothing size",
+                "A new measurement shows the previous one and how much the child has grown; the list shows the gain for each record too",
             ),
         ),
     )

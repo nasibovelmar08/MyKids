@@ -18,7 +18,7 @@
     <string name="tab_growth">Growth</string>
     <string name="tab_vaccines">Vaccines</string>
     <string name="tab_moments">Moments</string>
-    <string name="tile_growth">Height &amp; weight</string>
+    <string name="tile_growth">Height &amp; sizes</string>
     <string name="tile_doctors">Doctors</string>
     <string name="tile_illness">Illnesses</string>
     <string name="home_vaccine">Vaccine</string>
@@ -76,7 +76,7 @@
     <string name="photo_remove">Remove photo</string>
     <string name="m_add">New measurement</string>
     <string name="m_edit">Measurement</string>
-    <string name="growth_title">Growth · %1$s</string>
+    <string name="growth_title">Height &amp; sizes · %1$s</string>
     <string name="growth_norm">WHO norm P3–P97</string>
     <string name="growth_axis">Age, months</string>
     <string name="growth_no_data">Add the first measurement to see the chart.</string>
@@ -139,7 +139,7 @@
     <string name="idea_steps">First steps</string>
     <string name="idea_word">First word</string>
     <string name="idea_birthday">Birthday</string>
-    <string name="qa_measurement">Height and weight</string>
+    <string name="qa_measurement">Height and sizes</string>
     <string name="qa_vaccine">Vaccine</string>
     <string name="qa_visit">Doctor visit</string>
     <string name="qa_illness">Illness</string>
@@ -335,4 +335,12 @@
     <string name="exp_next_month">Next month</string>
     <string name="exp_delete_title">Delete payment?</string>
     <string name="exp_delete_text">%1$s, %2$s. Only this record is removed from the report.</string>
+    <!-- 1.0.9: рост и размеры -->
+    <string name="growth_now">Now</string>
+    <string name="f_shoe">Shoe size</string>
+    <string name="f_clothes">Clothing size</string>
+    <string name="shoe_short">shoes</string>
+    <string name="clothes_short">clothes</string>
+    <string name="growth_prev">Previous, %1$s: %2$s</string>
+    <string name="growth_change">Since then: %1$s</string>
 </resources>

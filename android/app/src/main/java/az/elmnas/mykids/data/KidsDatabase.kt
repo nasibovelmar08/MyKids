@@ -209,7 +209,7 @@ interface PaymentDao {
         Child::class, Measurement::class, Vaccination::class, Visit::class, Illness::class, Moment::class,
         Activity::class, Attendance::class, Payment::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class KidsDatabase : RoomDatabase() {
@@ -267,9 +267,17 @@ abstract class KidsDatabase : RoomDatabase() {
             }
         }
 
+        /** 1.0.9: размер обуви и одежды у замера — новые столбцы, старые замеры остаются без размеров. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `measurements` ADD COLUMN `shoeSize` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `measurements` ADD COLUMN `clothesSize` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(ctx: Context): KidsDatabase =
             Room.databaseBuilder(ctx, KidsDatabase::class.java, "mykids.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

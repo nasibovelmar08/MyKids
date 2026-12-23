@@ -1,5 +1,6 @@
 package az.elmnas.mykids.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -33,6 +34,9 @@ data class Measurement(
     val weightKg: Double? = null,
     val headCm: Double? = null,
     val note: String = "",
+    /** 1.0.9: размер обуви и одежды на дату замера — как пишет родитель («28», «110», «4–5 лет»); пусто — не указан. */
+    @ColumnInfo(defaultValue = "''") val shoeSize: String = "",
+    @ColumnInfo(defaultValue = "''") val clothesSize: String = "",
 )
 
 @Entity(

@@ -25,12 +25,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import az.elmnas.mykids.R
 import az.elmnas.mykids.data.Activity
 import az.elmnas.mykids.data.ActivityPlan
 import az.elmnas.mykids.data.Attendance
 import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.data.Growth
+import az.elmnas.mykids.data.GrowthLog
 import az.elmnas.mykids.data.Illness
 import az.elmnas.mykids.data.Measurement
 import az.elmnas.mykids.data.Moment
@@ -117,15 +119,18 @@ private fun ChildForm(child: Child?, vm: MainViewModel, close: () -> Unit) {
 @Composable
 private fun MeasurementForm(m: Measurement?, child: Child, vm: MainViewModel, close: () -> Unit) {
     val ctx = LocalContext.current
+    val all by vm.measurements.collectAsStateWithLifecycle()
     var day by remember { mutableLongStateOf(m?.day ?: today()) }
     var height by remember { mutableStateOf(Texts.numberInput(m?.heightCm)) }
     var weight by remember { mutableStateOf(Texts.numberInput(m?.weightKg)) }
     var head by remember { mutableStateOf(Texts.numberInput(m?.headCm)) }
+    var shoe by remember { mutableStateOf(m?.shoeSize ?: "") }
+    var clothes by remember { mutableStateOf(m?.clothesSize ?: "") }
     var note by remember { mutableStateOf(m?.note ?: "") }
     val h = Texts.parseNumber(height)
     val w = Texts.parseNumber(weight)
     val hc = Texts.parseNumber(head)
-    val valid = (h != null || w != null || hc != null) &&
+    val valid = (h != null || w != null || hc != null || shoe.isNotBlank() || clothes.isNotBlank()) &&
         (height.isBlank() || (h != null && h in 20.0..250.0)) &&
         (weight.isBlank() || (w != null && w in 0.5..200.0)) &&
         (head.isBlank() || (hc != null && hc in 20.0..70.0))
@@ -134,15 +139,49 @@ private fun MeasurementForm(m: Measurement?, child: Child, vm: MainViewModel, cl
         onDismiss = close,
         saveEnabled = valid,
         onSave = {
-            vm.save(Measurement(id = m?.id ?: 0, childId = child.id, day = day, heightCm = h, weightKg = w, headCm = hc, note = note.trim()))
+            vm.save(
+                Measurement(
+                    id = m?.id ?: 0, childId = child.id, day = day, heightCm = h, weightKg = w, headCm = hc, note = note.trim(),
+                    shoeSize = shoe.trim(), clothesSize = clothes.trim(),
+                ),
+            )
             close()
         },
         onDelete = m?.let { { vm.delete(it); close() } },
     ) {
         DateField(stringResource(R.string.f_date), day, { if (it != null) day = it })
-        TextInput(stringResource(R.string.f_height), height, { height = it }, keyboard = KeyboardType.Decimal, suffix = stringResource(R.string.unit_cm))
-        TextInput(stringResource(R.string.f_weight), weight, { weight = it }, keyboard = KeyboardType.Decimal, suffix = stringResource(R.string.unit_kg))
-        TextInput(stringResource(R.string.f_head), head, { head = it }, keyboard = KeyboardType.Decimal, suffix = stringResource(R.string.unit_cm))
+        // Прошлый замер — чтобы сразу видеть, насколько ребёнок вырос
+        val id = m?.id ?: 0L
+        val cm = stringResource(R.string.unit_cm)
+        val kg = stringResource(R.string.unit_kg)
+        GrowthLog.previous(all, day, id)?.let { p ->
+            val parts = listOfNotNull(
+                p.heightCm?.let { Texts.number(ctx, it) + " " + cm },
+                p.weightKg?.let { Texts.number(ctx, it) + " " + kg },
+                Texts.sizes(ctx, p.shoeSize, p.clothesSize).takeIf { it.isNotEmpty() },
+            )
+            if (parts.isNotEmpty()) {
+                Text(
+                    ctx.getString(R.string.growth_prev, Texts.date(ctx, p.day), parts.joinToString(" · ")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        TextInput(stringResource(R.string.f_height), height, { height = it }, keyboard = KeyboardType.Decimal, suffix = cm)
+        TextInput(stringResource(R.string.f_weight), weight, { weight = it }, keyboard = KeyboardType.Decimal, suffix = kg)
+        val change = GrowthLog.change(all, day, id, h, w)
+        val changeParts = listOfNotNull(change.heightCm?.let { Texts.signed(ctx, it, cm) }, change.weightKg?.let { Texts.signed(ctx, it, kg) })
+        if (changeParts.isNotEmpty()) {
+            Text(
+                ctx.getString(R.string.growth_change, changeParts.joinToString(", ")),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        TextInput(stringResource(R.string.f_head), head, { head = it }, keyboard = KeyboardType.Decimal, suffix = cm)
+        TextInput(stringResource(R.string.f_shoe), shoe, { if (it.length <= SIZE_MAX) shoe = it })
+        TextInput(stringResource(R.string.f_clothes), clothes, { if (it.length <= SIZE_MAX) clothes = it })
         TextInput(stringResource(R.string.f_note), note, { note = it }, singleLine = false)
         // Подсказка: перцентиль по нормам ВОЗ прямо при вводе
         val months = Growth.ageMonths(child.birthDay, day)
@@ -159,6 +198,9 @@ private fun MeasurementForm(m: Measurement?, child: Child, vm: MainViewModel, cl
         }
     }
 }
+
+/** Размер обуви и одежды — короткий текст: «28», «110», «4–5 лет». */
+private const val SIZE_MAX = 12
 
 @Composable
 private fun VaccineForm(v: Vaccination?, child: Child, vm: MainViewModel, close: () -> Unit) {

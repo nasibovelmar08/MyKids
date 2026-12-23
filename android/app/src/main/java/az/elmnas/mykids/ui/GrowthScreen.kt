@@ -3,6 +3,8 @@ package az.elmnas.mykids.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import az.elmnas.mykids.R
 import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.data.Growth
+import az.elmnas.mykids.data.GrowthLog
 import az.elmnas.mykids.data.Measurement
 import az.elmnas.mykids.util.Texts
 import java.time.LocalDate
@@ -66,8 +69,10 @@ fun GrowthScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Сейчас: последние рост, вес и размеры — чтобы глянуть в магазине
+        item { NowCard(GrowthLog.summary(list), Modifier.padding(top = 8.dp)) }
         item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = !weightTab, onClick = { weightTab = false },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
@@ -120,23 +125,76 @@ fun GrowthScreen(vm: MainViewModel, child: Child, onEdit: (Editor) -> Unit) {
                 onEdit(Editor.MeasurementE(null))
             }
         }
-        items(list, key = { it.id }) { m -> MeasurementRow(m, child) { onEdit(Editor.MeasurementE(m)) } }
+        items(list, key = { it.id }) { m -> MeasurementRow(m, list, child) { onEdit(Editor.MeasurementE(m)) } }
         item { Spacer(Modifier.size(88.dp)) }
     }
 }
 
+/** Карточка «Сейчас»: последние рост, вес, размер обуви и одежды, у роста и веса — изменение с прошлого замера. */
 @Composable
-private fun MeasurementRow(m: Measurement, child: Child, onClick: () -> Unit) {
+private fun NowCard(s: GrowthLog.Summary, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
+    val cm = stringResource(R.string.unit_cm)
+    val kg = stringResource(R.string.unit_kg)
+    fun sub(day: Long?, delta: String?): String = listOfNotNull(delta, day?.let { Texts.date(ctx, it) }).joinToString(" · ")
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.growth_now), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NowCell(
+                    stringResource(R.string.f_height), s.height?.let { Texts.number(ctx, it.value) + " " + cm },
+                    sub(s.height?.day, s.heightDelta?.let { Texts.signed(ctx, it, cm) }), Modifier.weight(1f),
+                )
+                NowCell(
+                    stringResource(R.string.f_weight), s.weight?.let { Texts.number(ctx, it.value) + " " + kg },
+                    sub(s.weight?.day, s.weightDelta?.let { Texts.signed(ctx, it, kg) }), Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NowCell(stringResource(R.string.f_shoe), s.shoe?.value, sub(s.shoe?.day, null), Modifier.weight(1f))
+                NowCell(stringResource(R.string.f_clothes), s.clothes?.value, sub(s.clothes?.day, null), Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowCell(label: String, value: String?, sub: String, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(10.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+@Composable
+private fun MeasurementRow(m: Measurement, list: List<Measurement>, child: Child, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val cm = ctx.getString(R.string.unit_cm)
+    val kg = ctx.getString(R.string.unit_kg)
     val parts = listOfNotNull(
-        m.heightCm?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_cm) },
-        m.weightKg?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) },
+        m.heightCm?.let { Texts.number(ctx, it) + " " + cm },
+        m.weightKg?.let { Texts.number(ctx, it) + " " + kg },
         m.headCm?.let { ctx.getString(R.string.head_short) + " " + Texts.number(ctx, it) },
+    )
+    // Насколько вырос с прошлого замера и размеры на эту дату
+    val change = GrowthLog.change(list, m.day, m.id, m.heightCm, m.weightKg)
+    val extra = listOfNotNull(
+        listOfNotNull(change.heightCm?.let { Texts.signed(ctx, it, cm) }, change.weightKg?.let { Texts.signed(ctx, it, kg) })
+            .takeIf { it.isNotEmpty() }?.joinToString(", "),
+        Texts.sizes(ctx, m.shoeSize, m.clothesSize).takeIf { it.isNotEmpty() },
+        m.note.takeIf { it.isNotBlank() },
     )
     val menu = LocalItemMenu.current
     ItemCard(
         title = Texts.date(ctx, m.day),
-        subtitle = Texts.age(ctx, child.birthDay, m.day) + (if (m.note.isNotBlank()) " · " + m.note else ""),
+        subtitle = (listOf(Texts.age(ctx, child.birthDay, m.day)) + extra).joinToString(" · "),
         trailing = { Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyLarge) },
         onLongClick = { menu(ItemMenu(Editor.MeasurementE(m), Texts.date(ctx, m.day), parts.joinToString(" · "))) },
         onClick = onClick,

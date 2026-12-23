@@ -17,7 +17,7 @@
     <string name="tab_growth">Boy</string>
     <string name="tab_vaccines">Peyvəndlər</string>
     <string name="tab_moments">Anlar</string>
-    <string name="tile_growth">Boy və çəki</string>
+    <string name="tile_growth">Boy və ölçülər</string>
     <string name="tile_doctors">Həkimlər</string>
     <string name="tile_illness">Xəstəliklər</string>
     <string name="home_vaccine">Peyvənd</string>
@@ -75,7 +75,7 @@
     <string name="photo_remove">Fotonu sil</string>
     <string name="m_add">Yeni ölçü</string>
     <string name="m_edit">Ölçü</string>
-    <string name="growth_title">Boy və çəki · %1$s</string>
+    <string name="growth_title">Boy və ölçülər · %1$s</string>
     <string name="growth_norm">ÜST norması P3–P97</string>
     <string name="growth_axis">Yaş, ay</string>
     <string name="growth_no_data">Qrafiki görmək üçün ilk ölçünü əlavə edin.</string>
@@ -138,7 +138,7 @@
     <string name="idea_steps">İlk addımlar</string>
     <string name="idea_word">İlk söz</string>
     <string name="idea_birthday">Ad günü</string>
-    <string name="qa_measurement">Boy və çəki</string>
+    <string name="qa_measurement">Boy və ölçülər</string>
     <string name="qa_vaccine">Peyvənd</string>
     <string name="qa_visit">Həkim qəbulu</string>
     <string name="qa_illness">Xəstəlik</string>
@@ -334,4 +334,12 @@
     <string name="exp_next_month">Növbəti ay</string>
     <string name="exp_delete_title">Ödəniş silinsin?</string>
     <string name="exp_delete_text">%1$s, %2$s. Hesabatdan yalnız bu qeyd silinəcək.</string>
+    <!-- 1.0.9: рост и размеры -->
+    <string name="growth_now">İndi</string>
+    <string name="f_shoe">Ayaqqabı ölçüsü</string>
+    <string name="f_clothes">Geyim ölçüsü</string>
+    <string name="shoe_short">ayaqqabı</string>
+    <string name="clothes_short">geyim</string>
+    <string name="growth_prev">Əvvəlki ölçü, %1$s: %2$s</string>
+    <string name="growth_change">O vaxtdan bəri: %1$s</string>
 </resources>

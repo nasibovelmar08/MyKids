@@ -139,6 +139,7 @@ fun HomeScreen(
                             val parts = listOfNotNull(
                                 m.heightCm?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_cm) },
                                 m.weightKg?.let { Texts.number(ctx, it) + " " + ctx.getString(R.string.unit_kg) },
+                                Texts.sizes(ctx, m.shoeSize, m.clothesSize).takeIf { it.isNotEmpty() },
                             )
                             add(Recent(m.day, parts.joinToString(" · "), Texts.date(ctx, m.day), 3, Editor.MeasurementE(m)))
                         }

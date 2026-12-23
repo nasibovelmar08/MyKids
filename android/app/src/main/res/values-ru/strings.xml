@@ -17,7 +17,7 @@
     <string name="tab_growth">Рост</string>
     <string name="tab_vaccines">Прививки</string>
     <string name="tab_moments">Моменты</string>
-    <string name="tile_growth">Рост и вес</string>
+    <string name="tile_growth">Рост и размеры</string>
     <string name="tile_doctors">Врачи</string>
     <string name="tile_illness">Болезни</string>
     <string name="home_vaccine">Прививка</string>
@@ -75,7 +75,7 @@
     <string name="photo_remove">Убрать фото</string>
     <string name="m_add">Новое измерение</string>
     <string name="m_edit">Измерение</string>
-    <string name="growth_title">Рост и вес · %1$s</string>
+    <string name="growth_title">Рост и размеры · %1$s</string>
     <string name="growth_norm">норма ВОЗ P3–P97</string>
     <string name="growth_axis">Возраст, месяцы</string>
     <string name="growth_no_data">Добавьте первое измерение, чтобы увидеть график.</string>
@@ -138,7 +138,7 @@
     <string name="idea_steps">Первые шаги</string>
     <string name="idea_word">Первое слово</string>
     <string name="idea_birthday">День рождения</string>
-    <string name="qa_measurement">Рост и вес</string>
+    <string name="qa_measurement">Рост и размеры</string>
     <string name="qa_vaccine">Прививку</string>
     <string name="qa_visit">Визит к врачу</string>
     <string name="qa_illness">Болезнь</string>
@@ -348,4 +348,12 @@
     <string name="exp_next_month">Следующий месяц</string>
     <string name="exp_delete_title">Удалить оплату?</string>
     <string name="exp_delete_text">%1$s, %2$s. Из отчёта уберётся только эта запись.</string>
+    <!-- 1.0.9: рост и размеры -->
+    <string name="growth_now">Сейчас</string>
+    <string name="f_shoe">Размер обуви</string>
+    <string name="f_clothes">Размер одежды</string>
+    <string name="shoe_short">обувь</string>
+    <string name="clothes_short">одежда</string>
+    <string name="growth_prev">Прошлый замер, %1$s: %2$s</string>
+    <string name="growth_change">С прошлого раза: %1$s</string>
 </resources>

@@ -144,6 +144,12 @@ object ReportPdf {
                         380f to (m.headCm?.let { Texts.number(ctx, it) } ?: "—")),
                 )
             }
+            val sum = az.elmnas.mykids.data.GrowthLog.summary(ms)
+            val sizes = listOfNotNull(
+                sum.shoe?.let { ctx.getString(R.string.f_shoe) + ": " + it.value + " (" + Texts.dateShort(it.day) + ")" },
+                sum.clothes?.let { ctx.getString(R.string.f_clothes) + ": " + it.value + " (" + Texts.dateShort(it.day) + ")" },
+            )
+            if (sizes.isNotEmpty()) w.text(sizes.joinToString(" · "))
             w.text(ctx.getString(R.string.pdf_who_note), 8f, color = Color.GRAY)
         }
 

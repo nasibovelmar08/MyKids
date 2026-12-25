@@ -43,7 +43,7 @@ import java.time.LocalDate
 
 /** Отчёт по расходам на занятия за месяц: оплаты по каждому ребёнку, итог по ребёнку и общий. */
 @Composable
-fun ExpensesScreen(vm: MainViewModel, children: List<Child>, onBack: () -> Unit) {
+fun ExpensesScreen(vm: MainViewModel, children: List<Child>, onBack: () -> Unit, onEdit: (Editor) -> Unit) {
     val ctx = LocalContext.current
     val payments by vm.payments.collectAsStateWithLifecycle()
     var month by rememberSaveable { mutableLongStateOf(Expenses.monthStart(LocalDate.now().toEpochDay())) }
@@ -52,7 +52,8 @@ fun ExpensesScreen(vm: MainViewModel, children: List<Child>, onBack: () -> Unit)
     val names = children.associate { it.id to it.name }
     fun money(v: Double) = Texts.number(ctx, v, 2)
 
-    OverlayScreen(stringResource(R.string.exp_title), onBack) { pad ->
+    // «+» — добавить оплату вручную (например, старые оплаты до 1.0.8)
+    OverlayScreen(stringResource(R.string.exp_title), onBack, floating = { AddFab { onEdit(Editor.PaymentE(null)) } }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 SummaryCard {
@@ -102,11 +103,11 @@ fun ExpensesScreen(vm: MainViewModel, children: List<Child>, onBack: () -> Unit)
                             )
                         },
                         onLongClick = { toDelete = p },
-                        onClick = { toDelete = p },
+                        onClick = { onEdit(Editor.PaymentE(p)) },
                     )
                 }
             }
-            item { Spacer(Modifier.size(24.dp)) }
+            item { Spacer(Modifier.size(88.dp)) }
         }
     }
 

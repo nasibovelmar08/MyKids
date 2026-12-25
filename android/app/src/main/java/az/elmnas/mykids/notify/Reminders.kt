@@ -214,6 +214,7 @@ class BootReceiver : BroadcastReceiver() {
         runAsync {
             Reminders.rescheduleAll(ctx)
             NextVaccineWidget.refresh(ctx)
+            az.elmnas.mykids.widget.TodayWidget.refresh(ctx)
         }
     }
 }

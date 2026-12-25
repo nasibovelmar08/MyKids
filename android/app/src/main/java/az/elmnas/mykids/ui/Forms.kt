@@ -31,11 +31,16 @@ import az.elmnas.mykids.data.Activity
 import az.elmnas.mykids.data.ActivityPlan
 import az.elmnas.mykids.data.Attendance
 import az.elmnas.mykids.data.Child
+import az.elmnas.mykids.data.Grade
 import az.elmnas.mykids.data.Growth
 import az.elmnas.mykids.data.GrowthLog
+import az.elmnas.mykids.data.Homework
 import az.elmnas.mykids.data.Illness
 import az.elmnas.mykids.data.Measurement
 import az.elmnas.mykids.data.Moment
+import az.elmnas.mykids.data.Payment
+import az.elmnas.mykids.data.School
+import az.elmnas.mykids.data.SchoolLesson
 import az.elmnas.mykids.data.Vaccination
 import az.elmnas.mykids.data.Visit
 import az.elmnas.mykids.util.Texts
@@ -55,6 +60,12 @@ sealed interface Editor {
     data class ActivityE(val a: Activity?) : Editor
     /** Отметка занятия [activity]: [m] == null — новая, [attended] — что выбрано сразу. */
     data class AttendanceE(val activity: Activity, val m: Attendance?, val attended: Boolean = true) : Editor
+    /** Урок расписания; [dayOfWeek] — день, выбранный на экране, для нового урока. */
+    data class LessonE(val l: SchoolLesson?, val dayOfWeek: Int = 1) : Editor
+    data class HomeworkE(val h: Homework?) : Editor
+    data class GradeE(val g: Grade?) : Editor
+    /** Оплата в отчёте по расходам: добавленная вручную (старые оплаты до 1.0.8) или исправленная. */
+    data class PaymentE(val p: Payment?) : Editor
 }
 
 private fun today() = LocalDate.now().toEpochDay()
@@ -70,6 +81,10 @@ fun EditorHost(editor: Editor, child: Child?, vm: MainViewModel, close: () -> Un
         is Editor.MomentE -> child?.let { MomentForm(editor.m, it, vm, close) }
         is Editor.ActivityE -> child?.let { ActivityForm(editor.a, it, vm, close) }
         is Editor.AttendanceE -> AttendanceForm(editor, vm, close)
+        is Editor.LessonE -> child?.let { LessonForm(editor, it, vm, close) }
+        is Editor.HomeworkE -> child?.let { HomeworkForm(editor.h, it, vm, close) }
+        is Editor.GradeE -> child?.let { GradeForm(editor.g, it, vm, close) }
+        is Editor.PaymentE -> PaymentForm(editor.p, child, vm, close)
     }
 }
 
@@ -525,4 +540,191 @@ private fun AttendanceForm(e: Editor.AttendanceE, vm: MainViewModel, close: () -
 fun dayShort(ctx: android.content.Context, d: DayOfWeek): String {
     val locale = ctx.resources.configuration.locales[0]
     return d.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { it.titlecase(locale) }
+}
+
+/** Подсказки предметов чипами под полем: нажатие подставляет предмет. */
+@Composable
+private fun SubjectChips(subjects: List<String>, current: String, onPick: (String) -> Unit) {
+    val shown = subjects.filter { !it.equals(current.trim(), ignoreCase = true) }
+    if (shown.isEmpty()) return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        shown.forEach { s -> FilterChip(selected = false, onClick = { onPick(s) }, label = { Text(s) }) }
+    }
+}
+
+@Composable
+private fun LessonForm(e: Editor.LessonE, child: Child, vm: MainViewModel, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val l = e.l
+    val all by vm.lessons.collectAsStateWithLifecycle()
+    var dow by remember { mutableIntStateOf(l?.dayOfWeek ?: e.dayOfWeek) }
+    var number by remember { mutableStateOf((l?.number ?: School.nextNumber(all, e.dayOfWeek)).toString()) }
+    var subject by remember { mutableStateOf(l?.subject ?: "") }
+    var withTime by remember { mutableStateOf(l?.startMinute != null) }
+    var start by remember { mutableStateOf(minutesToTime(l?.startMinute ?: (8 * 60 + 30))) }
+    var end by remember { mutableStateOf(minutesToTime(l?.endMinute ?: (9 * 60 + 15))) }
+    var note by remember { mutableStateOf(l?.note ?: "") }
+    val n = number.trim().toIntOrNull()
+    val timeOk = !withTime || end.isAfter(start)
+    FormDialog(
+        title = stringResource(if (l == null) R.string.lesson_add else R.string.lesson_edit),
+        onDismiss = close,
+        saveEnabled = subject.isNotBlank() && n != null && n in 0..20 && timeOk,
+        onSave = {
+            vm.save(
+                SchoolLesson(
+                    id = l?.id ?: 0, childId = child.id, dayOfWeek = dow, number = n ?: 1, subject = subject.trim(),
+                    startMinute = if (withTime) start.hour * 60 + start.minute else null,
+                    endMinute = if (withTime) end.hour * 60 + end.minute else null,
+                    note = note.trim(),
+                ),
+            )
+            close()
+        },
+        onDelete = l?.let { { vm.delete(it); close() } },
+    ) {
+        Text(stringResource(R.string.f_lesson_day), style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DayOfWeek.entries.forEach { d ->
+                FilterChip(
+                    selected = dow == d.value,
+                    onClick = {
+                        if (l == null && dow != d.value) number = School.nextNumber(all, d.value).toString()
+                        dow = d.value
+                    },
+                    label = { Text(dayShort(ctx, d)) },
+                )
+            }
+        }
+        TextInput(stringResource(R.string.f_lesson_number), number, { number = it.filter(Char::isDigit).take(2) }, keyboard = KeyboardType.Number)
+        TextInput(stringResource(R.string.f_subject), subject, { subject = it })
+        SubjectChips(School.subjects(all), subject) { subject = it }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = withTime, onCheckedChange = { withTime = it })
+            Text(stringResource(R.string.f_lesson_with_time))
+        }
+        if (withTime) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TimeField(stringResource(R.string.f_time_start), start, { start = it }, modifier = Modifier.weight(1f))
+                TimeField(stringResource(R.string.f_time_end), end, { end = it }, modifier = Modifier.weight(1f))
+            }
+            if (!timeOk) {
+                Text(stringResource(R.string.act_time_error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        TextInput(stringResource(R.string.f_lesson_note), note, { note = it })
+    }
+}
+
+@Composable
+private fun HomeworkForm(h: Homework?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    val lessons by vm.lessons.collectAsStateWithLifecycle()
+    val hws by vm.homework.collectAsStateWithLifecycle()
+    val grades by vm.grades.collectAsStateWithLifecycle()
+    var subject by remember { mutableStateOf(h?.subject ?: "") }
+    var due by remember { mutableLongStateOf(h?.dueDay ?: (School.nextSchoolDay(lessons, today()) ?: (today() + 1))) }
+    var dueTouched by remember { mutableStateOf(h != null) }
+    var text by remember { mutableStateOf(h?.text ?: "") }
+    var done by remember { mutableStateOf(h?.done ?: false) }
+    fun pick(s: String) {
+        subject = s
+        // Срок — ближайший урок по этому предмету, пока дату не выбрали вручную
+        if (!dueTouched) School.nextDayWithSubject(lessons, s, today())?.let { due = it }
+    }
+    FormDialog(
+        title = stringResource(if (h == null) R.string.hw_add else R.string.hw_edit),
+        onDismiss = close,
+        saveEnabled = subject.isNotBlank() && text.isNotBlank(),
+        onSave = {
+            vm.save(Homework(id = h?.id ?: 0, childId = child.id, subject = subject.trim(), dueDay = due, text = text.trim(), done = done))
+            close()
+        },
+        onDelete = h?.let { { vm.delete(it); close() } },
+    ) {
+        TextInput(stringResource(R.string.f_subject), subject, { subject = it })
+        SubjectChips(School.subjects(lessons, hws, grades), subject, ::pick)
+        DateField(stringResource(R.string.f_hw_due), due, { if (it != null) { due = it; dueTouched = true } })
+        TextInput(stringResource(R.string.f_hw_text), text, { text = it }, singleLine = false)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = done, onCheckedChange = { done = it })
+            Text(stringResource(R.string.hw_done))
+        }
+    }
+}
+
+/** Оценка — короткий текст: «5», «10», «A», «зачёт». */
+private const val GRADE_MAX = 10
+
+@Composable
+private fun GradeForm(g: Grade?, child: Child, vm: MainViewModel, close: () -> Unit) {
+    val lessons by vm.lessons.collectAsStateWithLifecycle()
+    val hws by vm.homework.collectAsStateWithLifecycle()
+    val grades by vm.grades.collectAsStateWithLifecycle()
+    var subject by remember { mutableStateOf(g?.subject ?: "") }
+    var value by remember { mutableStateOf(g?.value ?: "") }
+    var day by remember { mutableLongStateOf(g?.day ?: today()) }
+    var note by remember { mutableStateOf(g?.note ?: "") }
+    FormDialog(
+        title = stringResource(if (g == null) R.string.grade_add else R.string.grade_edit),
+        onDismiss = close,
+        saveEnabled = subject.isNotBlank() && value.isNotBlank(),
+        onSave = {
+            vm.save(Grade(id = g?.id ?: 0, childId = child.id, subject = subject.trim(), day = day, value = value.trim(), note = note.trim()))
+            close()
+        },
+        onDelete = g?.let { { vm.delete(it); close() } },
+    ) {
+        TextInput(stringResource(R.string.f_subject), subject, { subject = it })
+        SubjectChips(School.subjects(lessons, hws, grades), subject) { subject = it }
+        TextInput(stringResource(R.string.f_grade), value, { if (it.length <= GRADE_MAX) value = it })
+        DateField(stringResource(R.string.f_date), day, { if (it != null) day = it })
+        TextInput(stringResource(R.string.f_note), note, { note = it }, singleLine = false)
+    }
+}
+
+@Composable
+private fun PaymentForm(p: Payment?, current: Child?, vm: MainViewModel, close: () -> Unit) {
+    val children by vm.children.collectAsStateWithLifecycle()
+    val acts by vm.activities.collectAsStateWithLifecycle()
+    val pays by vm.payments.collectAsStateWithLifecycle()
+    val kids = children.orEmpty()
+    var childId by remember { mutableLongStateOf(p?.childId ?: current?.id ?: kids.firstOrNull()?.id ?: 0L) }
+    var name by remember { mutableStateOf(p?.name ?: "") }
+    var day by remember { mutableLongStateOf(p?.day ?: today()) }
+    var amount by remember { mutableStateOf(Texts.numberInput(p?.amount)) }
+    val am = Texts.parseNumber(amount)
+    // Подсказки: занятия выбранного ребёнка (если он открыт сейчас) и названия его прошлых оплат
+    val ownActs = if (childId == current?.id) acts else emptyList()
+    val names = (ownActs.filter { !it.free }.map { it.name } + pays.filter { it.childId == childId }.map { it.name })
+        .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+    FormDialog(
+        title = stringResource(if (p == null) R.string.exp_add else R.string.exp_edit),
+        onDismiss = close,
+        saveEnabled = childId != 0L && name.isNotBlank() && (amount.isBlank() || (am != null && am >= 0)),
+        onSave = {
+            val actId = ownActs.firstOrNull { it.name.trim().equals(name.trim(), ignoreCase = true) }?.id
+                ?: p?.let { old -> old.activityId.takeIf { old.name.trim().equals(name.trim(), ignoreCase = true) } } ?: 0L
+            vm.save(Payment(id = p?.id ?: 0, childId = childId, activityId = actId, name = name.trim(), day = day, amount = am))
+            close()
+        },
+        onDelete = p?.let { { vm.delete(it); close() } },
+    ) {
+        if (kids.size > 1) {
+            Text(stringResource(R.string.f_child), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                kids.forEach { c -> FilterChip(selected = childId == c.id, onClick = { childId = c.id }, label = { Text(c.name) }) }
+            }
+        }
+        TextInput(stringResource(R.string.f_act_name), name, { name = it })
+        SubjectChips(names, name) { name = it }
+        DateField(stringResource(R.string.f_pay_date), day, { if (it != null) day = it })
+        TextInput(stringResource(R.string.f_price), amount, { amount = it }, keyboard = KeyboardType.Decimal)
+        if (p == null) {
+            Text(
+                stringResource(R.string.exp_add_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

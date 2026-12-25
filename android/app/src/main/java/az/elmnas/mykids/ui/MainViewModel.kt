@@ -7,10 +7,13 @@ import az.elmnas.mykids.KidsApp
 import az.elmnas.mykids.data.Activity
 import az.elmnas.mykids.data.Attendance
 import az.elmnas.mykids.data.Child
+import az.elmnas.mykids.data.Grade
+import az.elmnas.mykids.data.Homework
 import az.elmnas.mykids.data.Illness
 import az.elmnas.mykids.data.Measurement
 import az.elmnas.mykids.data.Moment
 import az.elmnas.mykids.data.Payment
+import az.elmnas.mykids.data.SchoolLesson
 import az.elmnas.mykids.data.Vaccination
 import az.elmnas.mykids.data.Visit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +54,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val moments = perChild { db.moments().observe(it) }
     val activities = perChild { db.activities().observe(it) }
     val attendance = perChild { db.attendance().observeForChild(it) }
+    val lessons = perChild { db.lessons().observe(it) }
+    val homework = perChild { db.homework().observe(it) }
+    val grades = perChild { db.grades().observe(it) }
 
     /** Все оплаты всех детей — для отчёта по расходам. */
     val payments: StateFlow<List<Payment>> = db.payments().observeAll()
@@ -85,6 +91,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun delete(a: Activity) = viewModelScope.launch { repo.deleteActivity(a) }
     fun markPaid(a: Activity, day: Long) = viewModelScope.launch { repo.markPaid(a, day) }
     fun delete(p: Payment) = viewModelScope.launch { repo.deletePayment(p) }
+    fun save(p: Payment) = viewModelScope.launch { repo.savePayment(p) }
+
+    fun save(l: SchoolLesson) = viewModelScope.launch { repo.saveLesson(l) }
+    fun delete(l: SchoolLesson) = viewModelScope.launch { repo.deleteLesson(l) }
+    fun save(h: Homework) = viewModelScope.launch { repo.saveHomework(h) }
+    fun delete(h: Homework) = viewModelScope.launch { repo.deleteHomework(h) }
+    fun save(g: Grade) = viewModelScope.launch { repo.saveGrade(g) }
+    fun delete(g: Grade) = viewModelScope.launch { repo.deleteGrade(g) }
 
     fun save(a: Attendance) = viewModelScope.launch { repo.saveAttendance(a) }
     fun delete(a: Attendance) = viewModelScope.launch { repo.deleteAttendance(a) }
@@ -100,6 +114,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is Editor.MomentE -> e.m?.let { delete(it) }
             is Editor.ActivityE -> e.a?.let { delete(it) }
             is Editor.AttendanceE -> e.m?.let { delete(it) }
+            is Editor.LessonE -> e.l?.let { delete(it) }
+            is Editor.HomeworkE -> e.h?.let { delete(it) }
+            is Editor.GradeE -> e.g?.let { delete(it) }
+            is Editor.PaymentE -> e.p?.let { delete(it) }
         }
     }
 }

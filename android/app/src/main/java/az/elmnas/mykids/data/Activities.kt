@@ -124,6 +124,13 @@ object ActivityPlan {
         }
     }
 
+    /** Занятия всех детей в день [day] по времени начала — для виджета «Занятия сегодня». */
+    fun onDay(acts: List<Activity>, day: Long): List<Pair<Activity, Slot>> {
+        val dow = LocalDate.ofEpochDay(day).dayOfWeek.value
+        return acts.mapNotNull { a -> slots(a).firstOrNull { it.dayOfWeek == dow }?.let { a to it } }
+            .sortedWith(compareBy({ it.second.start }, { it.first.name.lowercase() }, { it.first.id }))
+    }
+
     fun formatTimes(slots: List<Slot>): String = slots.sortedBy { it.dayOfWeek }.joinToString(",") { "${it.dayOfWeek}=${it.start}-${it.end}" }
 
     fun due(a: Activity, marks: List<Attendance>, today: Long): Due {

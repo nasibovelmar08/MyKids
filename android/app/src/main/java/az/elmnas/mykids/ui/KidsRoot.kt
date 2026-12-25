@@ -23,6 +23,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
@@ -98,6 +99,8 @@ enum class Page {
     VISITS, ILLNESSES, SETTINGS, BACKUP, ACTIVITIES, ACTIVITY,
     /** Отчёт по расходам на занятия (из экрана занятий). */
     EXPENSES,
+    /** Школа: расписание уроков, домашка, оценки (1.1.0). */
+    SCHOOL,
     /** Вкладки, убранные из нижней панели, открываются отдельным экраном. */
     GROWTH, VACCINES, MOMENTS,
 }
@@ -192,6 +195,7 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                                         TopButtons.VISITS -> page = Page.VISITS
                                         TopButtons.ILLNESSES -> page = Page.ILLNESSES
                                         TopButtons.ACTIVITIES -> page = Page.ACTIVITIES
+                                        TopButtons.SCHOOL -> page = Page.SCHOOL
                                         TopButtons.PDF -> scope.launch { openReport(ctx, current) }
                                         TopButtons.BACKUP -> page = Page.BACKUP
                                         else -> page = Page.SETTINGS
@@ -255,7 +259,8 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                             Page.VISITS -> VisitsScreen(vm, current, { page = null }) { editor = it }
                             Page.ILLNESSES -> IllnessesScreen(vm, current, { page = null }) { editor = it }
                             Page.ACTIVITIES -> ActivitiesScreen(vm, current, { page = null }, { activityId = it.id; page = Page.ACTIVITY }, { page = Page.EXPENSES }) { editor = it }
-                            Page.EXPENSES -> ExpensesScreen(vm, list) { page = Page.ACTIVITIES }
+                            Page.EXPENSES -> ExpensesScreen(vm, list, { page = Page.ACTIVITIES }) { editor = it }
+                            Page.SCHOOL -> SchoolScreen(vm, current, { page = null }) { editor = it }
                             Page.ACTIVITY -> ActivityScreen(vm, activityId, { page = Page.ACTIVITIES }) { editor = it }
                             Page.GROWTH -> TabOverlay(Tab.GROWTH, { page = null }, { editor = Editor.MeasurementE(null) }) {
                                 GrowthScreen(vm, current) { editor = it }
@@ -302,6 +307,8 @@ fun KidsRoot(vm: MainViewModel = viewModel()) {
                         Triple(R.string.qa_visit, Icons.Filled.LocalHospital, Editor.VisitE(null)),
                         Triple(R.string.qa_illness, Icons.Filled.Healing, Editor.IllnessE(null)),
                         Triple(R.string.qa_activity, Icons.Filled.School, Editor.ActivityE(null)),
+                        Triple(R.string.qa_homework, Icons.AutoMirrored.Filled.MenuBook, Editor.HomeworkE(null)),
+                        Triple(R.string.qa_grade, Icons.AutoMirrored.Filled.MenuBook, Editor.GradeE(null)),
                         Triple(R.string.qa_moment, Icons.Filled.PhotoLibrary, Editor.MomentE(null)),
                     ).forEach { (res, icon, e) ->
                         androidx.compose.material3.ListItem(
@@ -359,6 +366,7 @@ fun topIcon(id: String): ImageVector = when (id) {
     TopButtons.VISITS -> Icons.Filled.LocalHospital
     TopButtons.ILLNESSES -> Icons.Filled.Healing
     TopButtons.ACTIVITIES -> Icons.Filled.School
+    TopButtons.SCHOOL -> Icons.AutoMirrored.Filled.MenuBook
     TopButtons.PDF -> Icons.Filled.PictureAsPdf
     TopButtons.BACKUP -> Icons.Filled.Backup
     else -> Icons.Filled.Settings
@@ -370,6 +378,7 @@ fun topLabel(id: String): String = stringResource(
         TopButtons.VISITS -> R.string.tile_doctors
         TopButtons.ILLNESSES -> R.string.tile_illness
         TopButtons.ACTIVITIES -> R.string.tile_activities
+        TopButtons.SCHOOL -> R.string.school_title
         TopButtons.PDF -> R.string.pdf_button
         TopButtons.BACKUP -> R.string.set_backup
         else -> R.string.settings

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import az.elmnas.mykids.R
 import az.elmnas.mykids.data.Child
 import az.elmnas.mykids.data.Panels
+import az.elmnas.mykids.data.School
 import az.elmnas.mykids.data.VaccineStatus
 import az.elmnas.mykids.util.Texts
 import java.time.LocalDate
@@ -62,6 +64,8 @@ fun HomeScreen(
     val illnesses by vm.illnesses.collectAsStateWithLifecycle()
     val moments by vm.moments.collectAsStateWithLifecycle()
     val settings by vm.settings.flow.collectAsStateWithLifecycle()
+    val lessons by vm.lessons.collectAsStateWithLifecycle()
+    val homework by vm.homework.collectAsStateWithLifecycle()
     val today = LocalDate.now().toEpochDay()
     val menu = LocalItemMenu.current
 
@@ -109,6 +113,33 @@ fun HomeScreen(
                         Tile(Icons.Filled.Healing, stringResource(R.string.tile_illness), Modifier.weight(1f)) { onPage(Page.ILLNESSES) }
                         Tile(Icons.Filled.School, stringResource(R.string.tile_activities), Modifier.weight(1f)) { onPage(Page.ACTIVITIES) }
                     }
+                }
+                Panels.B_SCHOOL -> {
+                    // Уроки следующего учебного дня и сколько домашки не сделано
+                    val nextDay = School.nextSchoolDay(lessons, today)
+                    val pending = School.pending(homework)
+                    val sub = if (nextDay == null) {
+                        stringResource(R.string.school_home_empty)
+                    } else {
+                        val subjects = School.lessonsOn(lessons, School.dayOfWeek(nextDay)).joinToString(", ") { it.subject }
+                        schoolDayTitle(ctx, nextDay, today) + "\n" + subjects
+                    }
+                    ItemCard(
+                        stringResource(R.string.school_title),
+                        sub,
+                        leading = { Icon(Icons.AutoMirrored.Filled.MenuBook, null, tint = MaterialTheme.colorScheme.primary) },
+                        trailing = if (pending.isNotEmpty()) {
+                            {
+                                val late = pending.any { it.dueDay < today }
+                                StatusPill(
+                                    stringResource(R.string.school_home_hw, pending.size),
+                                    if (late) StatusColors.overdue() else StatusColors.soon(),
+                                    if (late) StatusColors.overdueBg() else StatusColors.soonBg(),
+                                )
+                            }
+                        } else null,
+                        onClick = { onPage(Page.SCHOOL) },
+                    )
                 }
                 Panels.B_NEXT_VACCINE -> {
                     if (next != null) {

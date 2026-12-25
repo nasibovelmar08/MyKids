@@ -42,21 +42,27 @@ object Changelog {
 
     val all: List<Release> = listOf(
         Release(
-            9, "1.0.9", "23.12.2026",
+            10, "1.1.0", "25.12.2026",
             ru = listOf(
-                "Раздел «Рост и размеры»: сверху карточка «Сейчас» с последним ростом, весом, размером обуви и одежды, чтобы быстро глянуть в магазине",
-                "В замер можно записать размер обуви и одежды",
-                "В новом замере видна прошлая запись и на сколько ребёнок вырос и поправился; в списке замеров у каждой записи тоже видна прибавка",
+                "Раздел «Школа»: расписание уроков по дням недели и карточка «Завтра» — какие уроки на следующий учебный день и что по ним задано",
+                "Домашка: что задали и к какому дню, отметка «Сделано»; срок сам ставится на ближайший урок по предмету",
+                "Оценки по предметам и средний балл",
+                "Виджет «Занятия сегодня» для главного экрана телефона: все занятия детей на сегодня по времени",
+                "В отчёте «Расходы на занятия» можно добавить оплату вручную кнопкой «+», например старые оплаты до 1.0.8, и исправить любую оплату",
             ),
             az = listOf(
-                "«Boy və ölçülər» bölməsi: yuxarıda «İndi» kartı, son boy, çəki, ayaqqabı və geyim ölçüsü ilə, mağazada tez baxmaq üçün",
-                "Ölçüyə ayaqqabı və geyim ölçüsünü yazmaq olar",
-                "Yeni ölçüdə əvvəlki qeyd və uşağın nə qədər böyüdüyü görünür; ölçülər siyahısında da hər qeydin artımı görünür",
+                "«Məktəb» bölməsi: həftənin günləri üzrə dərs cədvəli və «Sabah» kartı — növbəti dərs günündə hansı dərslər var və nə tapşırılıb",
+                "Ev tapşırığı: nə verilib və hansı günə, «Edilib» qeydi; müddət özü fənn üzrə ən yaxın dərsə qoyulur",
+                "Fənlər üzrə qiymətlər və orta bal",
+                "Telefonun əsas ekranı üçün «Bu günün məşğələləri» vidceti: uşaqların bu günkü bütün məşğələləri vaxta görə",
+                "«Məşğələ xərcləri» hesabatında «+» ilə ödənişi əl ilə əlavə etmək olar, məsələn 1.0.8-dən əvvəlki ödənişləri, və istənilən ödənişi düzəltmək olar",
             ),
             en = listOf(
-                "Height & sizes: a Now card on top shows the latest height, weight, shoe and clothing size, handy in a shop",
-                "A measurement can now include shoe and clothing size",
-                "A new measurement shows the previous one and how much the child has grown; the list shows the gain for each record too",
+                "School: a weekly timetable and a Tomorrow card showing the next school day's lessons and what was assigned for them",
+                "Homework: what was assigned and for which day, with a Done mark; the due date is set to the next lesson of that subject",
+                "Grades by subject with the average",
+                "Classes today home screen widget: all your children's classes for today, by time",
+                "In Class expenses you can add a payment by hand with +, for example old payments from before 1.0.8, and fix any payment",
             ),
         ),
     )

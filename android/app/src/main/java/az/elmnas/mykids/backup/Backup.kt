@@ -7,15 +7,19 @@ import az.elmnas.mykids.KidsApp
 import az.elmnas.mykids.data.Activity
 import az.elmnas.mykids.data.Attendance
 import az.elmnas.mykids.data.Child
+import az.elmnas.mykids.data.Grade
+import az.elmnas.mykids.data.Homework
 import az.elmnas.mykids.data.Illness
 import az.elmnas.mykids.data.Measurement
 import az.elmnas.mykids.data.Moment
 import az.elmnas.mykids.data.Payment
+import az.elmnas.mykids.data.SchoolLesson
 import az.elmnas.mykids.data.Vaccination
 import az.elmnas.mykids.data.Visit
 import az.elmnas.mykids.notify.Reminders
 import az.elmnas.mykids.util.PhotoStore
 import az.elmnas.mykids.widget.NextVaccineWidget
+import az.elmnas.mykids.widget.TodayWidget
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -66,6 +70,9 @@ object Backup {
         val acts = db.activities().all()
         val marks = db.attendance().all()
         val pays = db.payments().all()
+        val lessons = db.lessons().all()
+        val hws = db.homework().all()
+        val grades = db.grades().all()
 
         val root = JSONObject()
         root.put("format", FORMAT)
@@ -114,6 +121,19 @@ object Backup {
             JSONObject().put("id", it.id).put("childId", it.childId).put("activityId", it.activityId)
                 .put("name", it.name).put("day", it.day).put("amount", it.amount.orNull())
         }))
+        root.put("schoolLessons", JSONArray(lessons.map {
+            JSONObject().put("id", it.id).put("childId", it.childId).put("dayOfWeek", it.dayOfWeek).put("number", it.number)
+                .put("subject", it.subject).put("startMinute", it.startMinute.orNull()).put("endMinute", it.endMinute.orNull())
+                .put("note", it.note)
+        }))
+        root.put("homework", JSONArray(hws.map {
+            JSONObject().put("id", it.id).put("childId", it.childId).put("subject", it.subject).put("dueDay", it.dueDay)
+                .put("text", it.text).put("done", it.done)
+        }))
+        root.put("grades", JSONArray(grades.map {
+            JSONObject().put("id", it.id).put("childId", it.childId).put("subject", it.subject).put("day", it.day)
+                .put("value", it.value).put("note", it.note)
+        }))
 
         val photos = (children.map { it.photo } + visits.map { it.photo } + moments.map { it.photo })
             .filterNotNull().map(::File).filter { it.exists() }
@@ -129,7 +149,7 @@ object Backup {
         }
         zip.finish()
         zip.flush()
-        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size + pays.size)
+        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size + pays.size + lessons.size + hws.size + grades.size)
     }
 
     /** Заменяет все данные содержимым бэкапа. */
@@ -256,6 +276,20 @@ object Backup {
             Payment(it.getLong("id"), it.getLong("childId"), it.optLong("activityId"), it.str("name"), it.getLong("day"), it.doubleOrNull("amount"))
         }
 
+        // Школы нет в бэкапах до 1.1.0
+        val lessons = arr("schoolLessons").map {
+            SchoolLesson(
+                it.getLong("id"), it.getLong("childId"), it.optInt("dayOfWeek", 1), it.optInt("number", 1), it.str("subject"),
+                it.longOrNull("startMinute")?.toInt(), it.longOrNull("endMinute")?.toInt(), it.str("note"),
+            )
+        }
+        val hws = arr("homework").map {
+            Homework(it.getLong("id"), it.getLong("childId"), it.str("subject"), it.getLong("dueDay"), it.str("text"), it.optBoolean("done"))
+        }
+        val grades = arr("grades").map {
+            Grade(it.getLong("id"), it.getLong("childId"), it.str("subject"), it.getLong("day"), it.str("value"), it.str("note"))
+        }
+
         val db = app.db
         // Старые будильники снимаем до замены данных
         db.vaccinations().all().forEach { Reminders.cancelVaccine(ctx, it.id) }
@@ -272,6 +306,9 @@ object Backup {
             db.activities().insertAll(acts)
             db.attendance().insertAll(marks)
             db.payments().insertAll(pays)
+            db.lessons().insertAll(lessons)
+            db.homework().insertAll(hws)
+            db.grades().insertAll(grades)
         }
         // Данные уже на месте: ошибки дальше (фото, будильники, виджет) не отменяют восстановление
         runCatching {
@@ -284,6 +321,7 @@ object Backup {
         }
         runCatching { Reminders.rescheduleAll(ctx) }
         runCatching { NextVaccineWidget.refresh(ctx) }
-        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size + pays.size)
+        runCatching { TodayWidget.refresh(ctx) }
+        return Result(children.size, ms.size + vs.size + visits.size + ills.size + moments.size + acts.size + marks.size + pays.size + lessons.size + hws.size + grades.size)
     }
 }

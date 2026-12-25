@@ -52,8 +52,10 @@ object Panels {
     const val B_TILES = "tiles"
     const val B_NEXT_VACCINE = "next_vaccine"
     const val B_RECENT = "recent"
-    val ALL_BLOCKS = listOf(B_TILES, B_NEXT_VACCINE, B_RECENT)
-    const val BLOCKS_DEFAULT = "tiles,next_vaccine,recent"
+    /** 1.1.0: «Школа» — уроки на завтра и домашка. */
+    const val B_SCHOOL = "school"
+    val ALL_BLOCKS = listOf(B_TILES, B_SCHOOL, B_NEXT_VACCINE, B_RECENT)
+    const val BLOCKS_DEFAULT = "tiles,school,next_vaccine,recent"
 
     /** Вкладки с поправками: главная первой и включена, включённых не меньше двух. */
     fun tabs(s: String): List<Pair<String, Boolean>> {
@@ -66,7 +68,17 @@ object Panels {
 
     fun visibleTabs(s: String): List<String> = tabs(s).filter { it.second }.map { it.first }
 
-    fun blocks(s: String): List<Pair<String, Boolean>> = Toggles.parse(s, ALL_BLOCKS)
+    /** Блоки главной; «Школа», которой нет в настройке, сохранённой до 1.1.0, — включена и стоит после кнопок разделов. */
+    fun blocks(s: String): List<Pair<String, Boolean>> {
+        val list = Toggles.parse(s, ALL_BLOCKS).toMutableList()
+        val mentioned = s.split(',').any { it.trim().removePrefix("-") == B_SCHOOL }
+        if (!mentioned) {
+            list.removeAll { it.first == B_SCHOOL }
+            val at = list.indexOfFirst { it.first == B_TILES }
+            list.add(if (at >= 0) at + 1 else 0, B_SCHOOL to true)
+        }
+        return list
+    }
 }
 
 /** Кнопки верхней панели: до [MAX_ICONS] значков, «Настройки» закреплены справа, остальные — в меню «⋮». */
@@ -77,9 +89,10 @@ object TopButtons {
     const val BACKUP = "backup"
     const val SETTINGS = "settings"
     const val ACTIVITIES = "activities"
+    const val SCHOOL = "school"
     const val DEFAULT = "visits,illnesses,settings,-pdf,-backup"
     const val MAX_ICONS = 3
-    private val ALL = listOf(VISITS, ILLNESSES, ACTIVITIES, PDF, BACKUP, SETTINGS)
+    private val ALL = listOf(VISITS, ILLNESSES, ACTIVITIES, SCHOOL, PDF, BACKUP, SETTINGS)
 
     /** Все кнопки по порядку с признаком «включена»; «Настройки» всегда последние и включены. */
     fun parse(s: String): List<Pair<String, Boolean>> =

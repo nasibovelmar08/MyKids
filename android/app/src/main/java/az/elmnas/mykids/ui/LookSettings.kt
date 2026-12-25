@@ -109,6 +109,7 @@ private fun blockLabel(id: String): String = stringResource(
     when (id) {
         Panels.B_TILES -> R.string.look_block_tiles
         Panels.B_NEXT_VACCINE -> R.string.home_next_vaccine
+        Panels.B_SCHOOL -> R.string.school_title
         else -> R.string.home_recent
     },
 )

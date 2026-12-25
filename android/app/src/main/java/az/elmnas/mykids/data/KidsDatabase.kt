@@ -194,7 +194,7 @@ interface PaymentDao {
     @Query("SELECT * FROM payments ORDER BY day, id")
     suspend fun all(): List<Payment>
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(p: Payment): Long
 
     @Delete
@@ -204,12 +204,67 @@ interface PaymentDao {
     suspend fun insertAll(list: List<Payment>)
 }
 
+@Dao
+interface SchoolLessonDao {
+    @Query("SELECT * FROM school_lessons WHERE childId = :childId ORDER BY dayOfWeek, number, id")
+    fun observe(childId: Long): Flow<List<SchoolLesson>>
+
+    @Query("SELECT * FROM school_lessons ORDER BY childId, dayOfWeek, number, id")
+    suspend fun all(): List<SchoolLesson>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(l: SchoolLesson): Long
+
+    @Delete
+    suspend fun delete(l: SchoolLesson)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<SchoolLesson>)
+}
+
+@Dao
+interface HomeworkDao {
+    @Query("SELECT * FROM homework WHERE childId = :childId ORDER BY dueDay, id")
+    fun observe(childId: Long): Flow<List<Homework>>
+
+    @Query("SELECT * FROM homework ORDER BY dueDay, id")
+    suspend fun all(): List<Homework>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(h: Homework): Long
+
+    @Delete
+    suspend fun delete(h: Homework)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<Homework>)
+}
+
+@Dao
+interface GradeDao {
+    @Query("SELECT * FROM grades WHERE childId = :childId ORDER BY day DESC, id DESC")
+    fun observe(childId: Long): Flow<List<Grade>>
+
+    @Query("SELECT * FROM grades ORDER BY day, id")
+    suspend fun all(): List<Grade>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(g: Grade): Long
+
+    @Delete
+    suspend fun delete(g: Grade)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<Grade>)
+}
+
 @Database(
     entities = [
         Child::class, Measurement::class, Vaccination::class, Visit::class, Illness::class, Moment::class,
         Activity::class, Attendance::class, Payment::class,
+        SchoolLesson::class, Homework::class, Grade::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class KidsDatabase : RoomDatabase() {
@@ -222,6 +277,9 @@ abstract class KidsDatabase : RoomDatabase() {
     abstract fun activities(): ActivityDao
     abstract fun attendance(): AttendanceDao
     abstract fun payments(): PaymentDao
+    abstract fun lessons(): SchoolLessonDao
+    abstract fun homework(): HomeworkDao
+    abstract fun grades(): GradeDao
 
     companion object {
         /** 1.0.4: доп. занятия и посещения — новые таблицы, старые данные не трогаются. */
@@ -275,9 +333,36 @@ abstract class KidsDatabase : RoomDatabase() {
             }
         }
 
+        /** 1.1.0: школа — расписание уроков, домашка, оценки; новые таблицы, старые данные не трогаются. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `school_lessons` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`childId` INTEGER NOT NULL, `dayOfWeek` INTEGER NOT NULL, `number` INTEGER NOT NULL, " +
+                        "`subject` TEXT NOT NULL, `startMinute` INTEGER, `endMinute` INTEGER, `note` TEXT NOT NULL, " +
+                        "FOREIGN KEY(`childId`) REFERENCES `children`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_school_lessons_childId` ON `school_lessons` (`childId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `homework` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`childId` INTEGER NOT NULL, `subject` TEXT NOT NULL, `dueDay` INTEGER NOT NULL, " +
+                        "`text` TEXT NOT NULL, `done` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`childId`) REFERENCES `children`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_homework_childId` ON `homework` (`childId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `grades` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`childId` INTEGER NOT NULL, `subject` TEXT NOT NULL, `day` INTEGER NOT NULL, " +
+                        "`value` TEXT NOT NULL, `note` TEXT NOT NULL, " +
+                        "FOREIGN KEY(`childId`) REFERENCES `children`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_grades_childId` ON `grades` (`childId`)")
+            }
+        }
+
         fun create(ctx: Context): KidsDatabase =
             Room.databaseBuilder(ctx, KidsDatabase::class.java, "mykids.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

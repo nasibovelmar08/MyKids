@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import az.elmnas.mykids.notify.Reminders
 import az.elmnas.mykids.util.PhotoStore
 import az.elmnas.mykids.widget.NextVaccineWidget
+import az.elmnas.mykids.widget.TodayWidget
 
 /** Все изменения данных: после изменений прививок и визитов перестраиваются напоминания и виджет. */
 class Repository(private val ctx: Context, val db: KidsDatabase) {
@@ -12,6 +13,7 @@ class Repository(private val ctx: Context, val db: KidsDatabase) {
     private suspend fun changed() {
         Reminders.rescheduleAll(ctx)
         NextVaccineWidget.refresh(ctx)
+        TodayWidget.refresh(ctx)
     }
 
     suspend fun addChild(child: Child, withSchedule: Boolean): Long {
@@ -89,7 +91,10 @@ class Repository(private val ctx: Context, val db: KidsDatabase) {
     }
 
     /** После изменений занятий и отметок переставляется напоминание о дне оплаты. */
-    private suspend fun payChanged() { Reminders.rescheduleAll(ctx) }
+    private suspend fun payChanged() {
+        Reminders.rescheduleAll(ctx)
+        TodayWidget.refresh(ctx)
+    }
 
     suspend fun saveActivity(a: Activity) { db.activities().upsert(a); payChanged() }
     suspend fun deleteActivity(a: Activity) {
@@ -123,4 +128,15 @@ class Repository(private val ctx: Context, val db: KidsDatabase) {
     }
 
     suspend fun deletePayment(p: Payment) { db.payments().delete(p) }
+
+    /** Оплата, добавленная или исправленная вручную в отчёте (например, старые оплаты до 1.0.8). */
+    suspend fun savePayment(p: Payment) { db.payments().insert(p) }
+
+    // Школа (1.1.0): расписание уроков, домашка, оценки
+    suspend fun saveLesson(l: SchoolLesson) { db.lessons().upsert(l) }
+    suspend fun deleteLesson(l: SchoolLesson) { db.lessons().delete(l) }
+    suspend fun saveHomework(h: Homework) { db.homework().upsert(h) }
+    suspend fun deleteHomework(h: Homework) { db.homework().delete(h) }
+    suspend fun saveGrade(g: Grade) { db.grades().upsert(g) }
+    suspend fun deleteGrade(g: Grade) { db.grades().delete(g) }
 }
